@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#14251f" />
+  <meta name="description" content="Медвежье Королевство: Похищенный мёд — красочный 3D-платформер про Барни." />
+  <title>Медвежье Королевство — Похищенный мёд</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Игровой мир Медвежьего Королевства"></canvas>
+    <div class="scene-vignette" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <button class="brand-mark" id="brand-home" aria-label="На главную">
+        <span class="brand-icon">🐻</span>
+        <span class="brand-wordmark"><b>МЕДВЕЖЬЕ</b><small>КОРОЛЕВСТВО</small></span>
+      </button>
+      <div class="topbar-right">
+        <div class="currency-pill"><span class="coin-glyph">✦</span><span id="menu-coins">0</span><small>МЁД-МОНЕТЫ</small></div>
+        <button class="icon-button" id="sound-toggle" title="Звук" aria-label="Выключить звук">♫</button>
+        <button class="icon-button touch-toggle" id="touch-toggle" title="Сенсорное управление" aria-label="Включить сенсорное управление">☝</button>
+      </div>
+    </header>
+
+    <main id="main-menu" class="screen active-screen">
+      <section class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> БОЛЬШОЕ ПРИКЛЮЧЕНИЕ БАРНИ</div>
+        <h1>Похищенный<br /><em>мёд.</em></h1>
+        <p class="hero-lede">Корпоративный Крот украл Золотой Улей и запер лесных медвежат. Вперёд — вернуть мёд, собрать друзей и показать робо-пчёлам, кто здесь самый смелый.</p>
+        <div class="hero-actions">
+          <button id="continue-btn" class="button button-primary"><span>Продолжить приключение</span><b>→</b></button>
+          <button id="worlds-btn" class="button button-glass"><span>Выбрать мир</span><b>◈</b></button>
+          <button id="shop-btn" class="button button-glass"><span>Лавка Барни</span><b>✦</b></button>
+        </div>
+        <div class="save-strip">
+          <span class="save-icon">✧</span>
+          <span><b id="save-world-name">Солнечная Долина</b><small id="save-progress">МИР 01 · НОВОЕ ПРИКЛЮЧЕНИЕ</small></span>
+          <span class="save-bars" id="save-bars"><i></i><i></i><i></i><i></i><i></i></span>
+        </div>
+      </section>
+
+      <aside class="story-card">
+        <div class="story-card-top"><span id="story-chapter">ГЛАВА I</span><span class="story-stamp">СОВЕРШЕННО<br />СЕКРЕТНО</span></div>
+        <div class="story-art" aria-hidden="true">
+          <div class="sun-disc"></div><div class="hill hill-back"></div><div class="hill hill-front"></div>
+          <div class="art-tree tree-one">🌲</div><div class="art-tree tree-two">🌲</div>
+          <div class="art-bear">🐻</div><div class="art-honey">✦</div>
+        </div>
+        <div class="story-card-bottom"><div><small id="story-target">ТВОЯ ЦЕЛЬ · СОЛНЕЧНАЯ ДОЛИНА</small><b>3 золотых ключа.<br />Один свободный друг.</b></div><div class="story-arrow">↗</div></div>
+      </aside>
+      <div class="menu-footer"><span>WASD ДВИЖЕНИЕ <i>·</i> SPACE ПРЫЖОК <i>·</i> SHIFT РЫВОК</span><span id="platform-status" aria-live="polite">ОПРЕДЕЛЯЕМ УСТРОЙСТВО И СОХРАНЕНИЕ…</span></div>
+    </main>
+
+    <section id="world-screen" class="screen overlay-screen" aria-label="Выбор мира">
+      <div class="panel panel-wide">
+        <div class="panel-heading"><div><div class="eyebrow">КАРТА КОРОЛЕВСТВА</div><h2>Выбери свой <em>путь.</em></h2></div><button class="icon-button close-button" data-action="menu" aria-label="Назад">×</button></div>
+        <p class="panel-intro">Каждый спасённый медвежонок открывает дорогу в новый мир.</p>
+        <div class="world-grid" id="world-cards"></div>
+        <div class="panel-footnote"><span class="footnote-star">✦</span> Прогресс и найденные монеты сохраняются автоматически.</div>
+      </div>
+    </section>
+
+    <section id="shop-screen" class="screen overlay-screen" aria-label="Лавка Барни">
+      <div class="panel panel-wide">
+        <div class="panel-heading"><div><div class="eyebrow">МАЛЕНЬКИЙ СТИЛЬ — БОЛЬШОЕ ПРИКЛЮЧЕНИЕ</div><h2>Лавка <em>Барни.</em></h2></div><button class="icon-button close-button" data-action="menu" aria-label="Назад">×</button></div>
+        <div class="shop-wallet"><span class="coin-glyph">✦</span><span id="shop-coins">0</span><small>МЁД-МОНЕТ</small></div>
+        <p class="panel-intro">Переодень Барни перед следующим забегом. Покупки остаются с тобой.</p>
+        <div class="skin-grid" id="skin-cards"></div>
+        <div class="panel-footnote">Монеты за прохождение остаются у тебя — даже если ты уже вернул друга домой.</div>
+      </div>
+    </section>
+
+    <section id="pause-screen" class="screen modal-screen" aria-label="Пауза">
+      <div class="modal-card pause-card">
+        <div class="eyebrow">ПЕРЕДЫШКА</div><h2>Пауза, <em>Барни.</em></h2>
+        <p>Пчёлы тоже иногда должны ждать.</p>
+        <button id="resume-btn" class="button button-primary"><span>Продолжить</span><b>→</b></button>
+        <button id="pause-menu-btn" class="button button-glass"><span>На главную</span><b>⌂</b></button>
+      </div>
+    </section>
+
+    <section id="gameover-screen" class="screen modal-screen" aria-label="Поражение">
+      <div class="modal-card result-card">
+        <div class="result-emblem defeat-emblem">♡</div><div class="eyebrow">БАРНИ НУЖЕН МОМЕНТ</div>
+        <h2>Не сдавайся,<br /><em>медвежонок.</em></h2>
+        <p>Робо-пчёлы ликуют слишком рано. Возродись на чекпоинте и продолжай спасение.</p>
+        <button id="revive-btn" class="button button-primary reward-button"><span>↻　Возродиться с полными HP</span><b>▶</b></button>
+        <small class="ad-note">Награда за просмотр видео · Яндекс Игры</small>
+        <button id="defeat-menu-btn" class="text-button">Вернуться в меню</button>
+      </div>
+    </section>
+
+    <section id="victory-screen" class="screen modal-screen" aria-label="Победа">
+      <div class="modal-card result-card victory-card">
+        <div class="result-emblem victory-emblem">✦</div><div class="eyebrow" id="victory-kicker">ДРУГ СПАСЁН</div>
+        <h2 id="victory-title">Ты герой,<br /><em>Барни!</em></h2>
+        <p id="victory-copy">Клетка открыта, а лес снова верит в чудеса.</p>
+        <div class="earned-row"><span>СОБРАНО МОНЕТ</span><b>✦ <span id="victory-coins">0</span></b></div>
+        <button id="double-btn" class="button button-gold reward-button"><span>Удвоить монеты ×2</span><b>▶</b></button>
+        <small class="ad-note" id="double-note">Награда за просмотр видео · Яндекс Игры</small>
+        <button id="next-btn" class="button button-primary"><span>Следующий мир</span><b>→</b></button>
+        <button id="victory-menu-btn" class="text-button">В главное меню</button>
+      </div>
+    </section>
+
+    <div id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="hud-world-pill"><span class="world-index" id="hud-world-index">01</span><span><b id="hud-world-name">Солнечная Долина</b><small id="hud-objective">Найди 3 золотых ключа</small></span></div>
+        <div class="health-row" id="health-row" aria-label="Здоровье"></div>
+      </div>
+      <div class="hud-center">
+        <div class="key-counter"><span class="key-glyph">⚿</span><b id="hud-keys">0</b><span>/ 3</span><div class="key-dots" id="key-dots"><i></i><i></i><i></i></div></div>
+        <div class="run-coins"><span class="coin-glyph">✦</span><b id="hud-total-coins">0</b><small id="hud-run-coins">+0 ЭТОТ ЗАБЕГ</small></div>
+        <div id="boss-meter" class="boss-meter hidden"><div class="boss-meter-label"><b id="boss-name">СТРАЖ</b><span id="boss-hp-count">3 / 3</span></div><div class="boss-meter-track"><i id="boss-hp-fill"></i></div></div>
+      </div>
+      <div class="hud-right">
+        <button id="compass-btn" class="hud-button compass-button"><span class="compass-icon">⌖</span><span>Компас<br /><small>к ключу</small></span></button>
+        <button id="pause-open-btn" class="hud-icon-button" aria-label="Пауза">Ⅱ</button>
+      </div>
+      <div id="cage-action" class="cage-action hidden"><span>Друг совсем рядом!</span><button id="free-friend-btn" class="button button-primary"><span>Освободить медвежонка</span><b>F</b></button></div>
+      <div class="control-legend" id="control-legend"><kbd>WASD</kbd> бег <kbd>SPACE</kbd> прыжок <kbd>SHIFT</kbd> рывок <kbd>C</kbd> удар вниз</div>
+    </div>
+
+    <div id="hint-toast" class="hint-toast" role="status"></div>
+
+    <div id="touch-controls" class="touch-controls" aria-label="Сенсорное управление">
+      <div class="stick-area" id="stick-area"><div class="stick-ring"><div class="stick-knob" id="stick-knob"></div></div></div>
+      <div class="touch-actions">
+        <button id="touch-pound" class="touch-action touch-pound" aria-label="Удар вниз"><span>⬇</span><small>УДАР</small></button>
+        <button id="touch-dash" class="touch-action touch-dash" aria-label="Рывок"><span>➤</span><small>РЫВОК</small></button>
+        <button id="touch-jump" class="touch-action touch-jump" aria-label="Прыжок"><span>↑</span><small>ПРЫЖОК</small></button>
+        <button id="touch-use" class="touch-use hidden" aria-label="Освободить друга">F</button>
+      </div>
+      <div class="touch-camera-hint">Проведи справа, чтобы повернуть камеру</div>
+    </div>
+
+    <div class="loading-note" id="loading-note"><span class="loading-orbit"></span>Загружаем королевство…</div>
+  </div>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
