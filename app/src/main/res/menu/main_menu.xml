@@ -6,4 +6,9 @@
         android:icon="@drawable/ic_gear"
         android:title="@string/panel_settings_title"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/menuRoot"
+        android:icon="@drawable/ic_root"
+        android:title="@string/root_menu"
+        app:showAsAction="ifRoom" />
 </menu>

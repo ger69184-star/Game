@@ -135,6 +135,10 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, PanelSettingsActivity::class.java))
                 true
             }
+            R.id.menuRoot -> {
+                startActivity(Intent(this, RootActivity::class.java))
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
 

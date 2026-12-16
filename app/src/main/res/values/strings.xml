@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Виртуалка</string>
     <string name="mem_title">Память и буст</string>
-    <string name="app_version_label">Версия 1.1.0 · без интернета и рекламы</string>
+    <string name="app_version_label">Версия 1.2.0 · без интернета и рекламы</string>
     <string name="boost">БУСТ</string>
     <string name="boost_hint">Закроет фоновые приложения и освободит память перед игрой</string>
     <string name="memory_free">Свободно %1$s из %2$s ГБ</string>
@@ -81,6 +81,29 @@
     <string name="panel_notif_title">Игровая панель активна</string>
     <string name="panel_notif_text">Компас, таймеры и прицел поверх игры</string>
     <string name="panel_notif_stop">Выключить</string>
+
+    <!-- Рут-центр -->
+    <string name="root_menu">Рут-центр</string>
+    <string name="root_title">Рут-центр</string>
+    <string name="root_status_yes">Рут найден ✓</string>
+    <string name="root_status_no">Рут не найден ✗</string>
+    <string name="root_details_none">Нажми «Проверить рут» — телефон попросит подтвердить su</string>
+    <string name="root_check">Проверить рут (может запросить su)</string>
+    <string name="root_checking">Проверяю…</string>
+    <string name="root_hint">Продвинутые функции недоступны: рут не подтверждён. Получи рут (инструкция ниже) или нажми «Проверить рут».</string>
+    <string name="root_advanced">Продвинутые функции (нужен рут)</string>
+    <string name="root_deep_ram">Очистить файловый кэш ОЗУ</string>
+    <string name="root_trim">Очистить кэши приложений</string>
+    <string name="root_stop_all">Остановить все фоновые приложения</string>
+    <string name="root_warn_stop">«Остановить» действует до следующего ручного запуска приложения.</string>
+    <string name="root_log_hint">Журнал команд появится здесь</string>
+    <string name="root_guide_title">Как получить рут на Techno POVA 5 (HiOS)</string>
+    <string name="root_guide">1. Настройки → О телефоне → 7 раз коснись «номера сборки» → открой «Для разработчиков» → включи «OEM-разблокировку», если она есть.\n2. Сделай полный бэкап: разблокировка загрузчика сотрёт все данные.\n3. Загрузи образ прошивки своей версии и извлеки из него boot.img.\n4. Установи Magisk → «Установить» → «Выбрать и патчить файл образа» → укажи boot.img. Получится magisk_patched.img.\n5. Разблокируй загрузчик: официального сервиса у Tecno нет; на HiOS с MediaTek обычно применяют утилиты для ПК (например, mtkclient — открытый проект на GitHub).\n6. Прошей патченный образ: fastboot flash boot magisk_patched.img — и перезагрузись.\n7. Вернись сюда и нажми «Проверить рут».</string>
+    <string name="root_warn">⚠ Это может отменить гарантию, привести к потере данных или «кирпичу», а банковские приложения и стриминг могут отказаться работать. Всё — на твой страх и риск.</string>
+    <string name="root_disclaimer">Виртуалка не выдаёт рут и не изменяет систему: функции выше работают только если рут уже получен.</string>
+    <string name="root_run">Выполняю…</string>
+    <string name="root_ok_toast">Готово ✓</string>
+    <string name="root_fail_toast">Команда не выполнена — см. журнал</string>
 
     <string name="tips_tecno">• Настройки → Дисплей → частота обновления: 120 Гц — максимально плавная картинка\n• Проведи пальцем от края экрана во время игры — откроется панель игрового режима HiOS\n• Батарея → приложения → Виртуалка → «Разрешить автозапуск», иначе HiOS может убить её в фоне\n• Скорость интерфейса: Разработчик → масштаб анимаций 0.5×</string>
     <string name="tips_generic">• Очищай фон: кнопка «Недавние» → «Очистить всё»\n• В настройках батареи сними ограничения с игры и с этой виртуалки\n• Обновляй систему и игру — честная оптимизация лучше «ускорителей» из интернета</string>

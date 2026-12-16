@@ -41,6 +41,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".RootActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".panel.PanelSettingsActivity"
             android:exported="false" />
 
