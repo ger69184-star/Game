@@ -37,7 +37,7 @@ object DndHelper {
                     .putInt(K_FILTER, nm.currentInterruptionFilter)
                     .apply()
             }
-            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_MODE_NONE)
+            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_NONE)
             return true
         } catch (e: Exception) {
             return false
@@ -52,7 +52,7 @@ object DndHelper {
         val nm = manager(context)
         if (!nm.isNotificationPolicyAccessGranted) return
         try {
-            val prev = sp.getInt(K_FILTER, NotificationManager.INTERRUPTION_MODE_ALL)
+            val prev = sp.getInt(K_FILTER, NotificationManager.INTERRUPTION_FILTER_ALL)
             nm.setInterruptionFilter(prev)
         } catch (e: Exception) {
             // не критично
