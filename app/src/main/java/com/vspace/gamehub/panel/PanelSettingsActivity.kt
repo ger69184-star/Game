@@ -136,7 +136,7 @@ class PanelSettingsActivity : AppCompatActivity() {
             openSafe(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
         }
         binding.btnBattery.setOnClickListener {
-            openSafe(Intent(Settings.ACTION_POWER_USAGE_SUMMARY))
+            openSafe(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
         }
     }
 
@@ -300,7 +300,7 @@ class PanelSettingsActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = (4 * density).toInt() }
         }
-        val text = TextView(this).apply {
+        val textTv = TextView(this).apply {
             text = label
             textSize = 14f
             setTextColor(ContextCompat.getColor(this@PanelSettingsActivity, R.color.white))
@@ -308,12 +308,12 @@ class PanelSettingsActivity : AppCompatActivity() {
         }
         val del = Button(this).apply {
             text = "✕"
-            minWidth = 0f
-            minHeight = 0f
+            minWidth = 0
+            minHeight = 0
             setPadding((12 * density).toInt(), 0, (12 * density).toInt(), 0)
             setOnClickListener { onDelete() }
         }
-        row.addView(text)
+        row.addView(textTv)
         row.addView(del)
         return row
     }

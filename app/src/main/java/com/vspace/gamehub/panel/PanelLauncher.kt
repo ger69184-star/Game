@@ -12,7 +12,6 @@ import com.vspace.gamehub.data.GameProfile
 object PanelLauncher {
 
     fun maybeStart(context: Context, profile: GameProfile) {
-        PanelPrefs.init(context)
         if (!profile.panelOnLaunch) return
         if (!PanelPrefs.autoStart(context)) return
         if (!Settings.canDrawOverlays(context)) return

@@ -15,7 +15,8 @@ data class GameProfile(
     var dndOnLaunch: Boolean = false,
     var launchCount: Int = 0,
     var lastPlayed: Long = 0L,
-    var addedAt: Long = System.currentTimeMillis()
+    var addedAt: Long = System.currentTimeMillis(),
+    var panelOnLaunch: Boolean = true
 ) {
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -28,6 +29,7 @@ data class GameProfile(
         put("count", launchCount)
         put("last", lastPlayed)
         put("added", addedAt)
+        put("panel", panelOnLaunch)
     }
 
     companion object {

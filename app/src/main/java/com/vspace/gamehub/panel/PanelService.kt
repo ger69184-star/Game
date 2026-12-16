@@ -800,8 +800,8 @@ class PanelService : Service() {
     private fun smallButton(label: String, onClick: () -> Unit): Button =
         Button(themed).apply {
             text = label
-            minWidth = 0f
-            minHeight = 0f
+            minWidth = 0
+            minHeight = 0
             setPadding(dp(10), dp(2), dp(10), dp(2))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             layoutParams = LinearLayout.LayoutParams(
