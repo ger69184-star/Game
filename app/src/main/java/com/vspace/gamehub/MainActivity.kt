@@ -4,15 +4,18 @@ import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import com.vspace.gamehub.data.GameProfile
 import com.vspace.gamehub.data.GameRepository
 import com.vspace.gamehub.databinding.ActivityMainBinding
+import com.vspace.gamehub.panel.PanelLauncher
+import com.vspace.gamehub.panel.PanelSettingsActivity
 import com.vspace.gamehub.ui.SpaceAdapter
 import com.vspace.gamehub.util.BoostHelper
 import com.vspace.gamehub.util.DndHelper
@@ -102,21 +105,38 @@ class MainActivity : AppCompatActivity() {
         binding.btnBoost.isEnabled = false
         binding.memProgress.isIndeterminate = true
         lifecycleScope.launch {
-            val closed = withContext(Dispatchers.IO) {
+            val before = BoostHelper.memory(this@MainActivity)
+            withContext(Dispatchers.IO) {
                 BoostHelper.killBackground(this@MainActivity)
             }
             delay(600)
+            val after = BoostHelper.memory(this@MainActivity)
             binding.memProgress.isIndeterminate = false
             refreshMemory()
             binding.btnBoost.isEnabled = true
-            val msg = if (closed > 0) {
-                getString(R.string.boost_done, closed)
+            val freedMb = ((after.avail - before.avail) / 1048576L).toInt()
+            val msg = if (freedMb >= 8) {
+                getString(R.string.boost_freed, freedMb)
             } else {
                 getString(R.string.boost_clean)
             }
             Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
         }
     }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.main_menu, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
+            R.id.menuPanel -> {
+                startActivity(Intent(this, PanelSettingsActivity::class.java))
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
 
     private fun launchGame(profile: GameProfile) {
         val intent = BoostHelper.launchIntent(this, profile.pkg)
@@ -130,6 +150,7 @@ class MainActivity : AppCompatActivity() {
         profile.launchCount += 1
         profile.lastPlayed = System.currentTimeMillis()
         GameRepository.update(this, profile)
+        PanelLauncher.maybeStart(this, profile)
         startActivity(intent)
     }
 

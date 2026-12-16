@@ -14,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.vspace.gamehub.data.GameProfile
 import com.vspace.gamehub.data.GameRepository
 import com.vspace.gamehub.databinding.ActivityGameDetailBinding
+import com.vspace.gamehub.panel.PanelLauncher
 import com.vspace.gamehub.util.BoostHelper
 import com.vspace.gamehub.util.DndHelper
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +102,15 @@ class GameDetailActivity : AppCompatActivity() {
             }
         }
 
+        binding.swPanel.isChecked = loaded.panelOnLaunch
+        binding.swPanel.setOnCheckedChangeListener { _, checked ->
+            profile?.panelOnLaunch = checked
+            if (checked && !Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, R.string.need_overlay, Toast.LENGTH_SHORT).show()
+                PanelLauncher.requestOverlay(this)
+            }
+        }
+
         binding.btnPlay.setOnClickListener { playGame() }
 
         binding.btnAndroidSettings.setOnClickListener {
@@ -155,6 +165,7 @@ class GameDetailActivity : AppCompatActivity() {
             GameRepository.update(this@GameDetailActivity, p)
             refreshStats(p)
             binding.btnPlay.isEnabled = true
+            PanelLauncher.maybeStart(this@GameDetailActivity, p)
             startActivity(intent)
         }
     }

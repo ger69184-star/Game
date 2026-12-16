@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Виртуалка</string>
     <string name="mem_title">Память и буст</string>
-    <string name="app_version_label">Версия 1.0.0 · без интернета и рекламы</string>
+    <string name="app_version_label">Версия 1.1.0 · без интернета и рекламы</string>
     <string name="boost">БУСТ</string>
     <string name="boost_hint">Закроет фоновые приложения и освободит память перед игрой</string>
     <string name="memory_free">Свободно %1$s из %2$s ГБ</string>
@@ -37,7 +37,50 @@
     <string name="launch_failed">Не удалось запустить — приложение удалено?</string>
     <string name="settings_of_phone">Настройки телефона</string>
     <string name="boost_done">Буст: закрыто фоновых приложений: %1$d</string>
+    <string name="boost_freed">Буст: освобождено ~%1$d МБ памяти</string>
     <string name="boost_clean">Фон уже чист 👍</string>
+
+    <!-- Игровая панель поверх игры -->
+    <string name="panel_settings_title">Игровая панель</string>
+    <string name="sw_panel">Плавающая панель поверх игры</string>
+    <string name="sw_panel_sub">Компас, метки, таймеры, прицел и диммер — поверх любого экрана</string>
+    <string name="overlay_btn">Разрешить отображение поверх окон</string>
+    <string name="overlay_ok">Разрешение «поверх окон» получено ✓</string>
+    <string name="overlay_missing">Нет разрешения — панель не будет видна поверх игры</string>
+    <string name="auto_start">Запускать панель при старте игры</string>
+    <string name="show_now">Показать панель сейчас</string>
+    <string name="notif_perm">Разрешить уведомления (служба панели)</string>
+    <string name="need_overlay">Сначала разреши отображение поверх окон</string>
+    <string name="panel_hint">Пузырёк 🎮 поверх игры: тап — открыть меню, перетащи — переместить.</string>
+    <string name="crosshair_title">Прицел (помощь в стрельбе)</string>
+    <string name="crosshair_on">Прицел поверх экрана</string>
+    <string name="crosshair_size">Размер</string>
+    <string name="crosshair_color">Цвет</string>
+    <string name="markers_title">Мини-карта: метки направлений</string>
+    <string name="et_mark_name">Название (База, Лут…)</string>
+    <string name="et_bearing">0–359</string>
+    <string name="checks_title">Помощь в добыче ресурсов</string>
+    <string name="et_check_name">Например: Дерево</string>
+    <string name="et_target">Кол-во</string>
+    <string name="reset_counts">Обнулить счётчики</string>
+    <string name="reset_done">Счётчики обнулены</string>
+    <string name="timers_title">Таймеры</string>
+    <string name="et_minutes">Минуты</string>
+    <string name="temp_batt">🌡 %1$d°C · 🔋 %2$d%%</string>
+    <string name="temp_unknown">🌡 —°C · 🔋 —%</string>
+    <string name="dimmer">Затемнение экрана</string>
+    <string name="dnd_quick">Не беспокоить</string>
+    <string name="potato_title">Стабильный FPS (картошка)</string>
+    <string name="potato_hint">В игре: Графика → низкая, тени → выкл. Здесь — быстрый доступ: 60 Гц и анимации 0.5× дают ровный кадр.</string>
+    <string name="btn_display">Экран</string>
+    <string name="btn_dev">Разработчик</string>
+    <string name="btn_battery">Батарея</string>
+    <string name="close_panel_big">Выключить панель</string>
+    <string name="timer_ready">ГОТОВО!</string>
+    <string name="err_fields">Заполни поля правильно</string>
+    <string name="panel_notif_title">Игровая панель активна</string>
+    <string name="panel_notif_text">Компас, таймеры и прицел поверх игры</string>
+    <string name="panel_notif_stop">Выключить</string>
 
     <string name="tips_tecno">• Настройки → Дисплей → частота обновления: 120 Гц — максимально плавная картинка\n• Проведи пальцем от края экрана во время игры — откроется панель игрового режима HiOS\n• Батарея → приложения → Виртуалка → «Разрешить автозапуск», иначе HiOS может убить её в фоне\n• Скорость интерфейса: Разработчик → масштаб анимаций 0.5×</string>
     <string name="tips_generic">• Очищай фон: кнопка «Недавние» → «Очистить всё»\n• В настройках батареи сними ограничения с игры и с этой виртуалки\n• Обновляй систему и игру — честная оптимизация лучше «ускорителей» из интернета</string>

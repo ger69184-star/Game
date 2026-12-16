@@ -59,12 +59,23 @@ object DndHelper {
         }
     }
 
+    /** Активен ли режим, включённый виртуалкой. */
+    fun isActive(context: Context): Boolean = try {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(K_ACTIVE, false)
+    } catch (e: Exception) {
+        false
+    }
+
     fun openAccessSettings(context: Context) {
+        // NEW_TASK обязателен, когда вызывается из сервиса/оверлея
+        val flags = Intent.FLAG_ACTIVITY_NEW_TASK
         try {
-            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            context.startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(flags)
+            )
         } catch (e: Exception) {
             try {
-                context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(flags))
             } catch (e2: Exception) {
                 // ничего не поделать
             }

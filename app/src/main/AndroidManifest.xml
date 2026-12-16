@@ -7,6 +7,12 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Полный список установленных приложений для экрана «Добавить игру» -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Игровая панель поверх игры -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
@@ -33,6 +39,20 @@
         <activity
             android:name=".GameDetailActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".panel.PanelSettingsActivity"
+            android:exported="false" />
+
+        <!-- Игровая панель: служба с оверлеем поверх игры -->
+        <service
+            android:name=".panel.PanelService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent in-game helper overlay (compass, timers, crosshair) shown on top of games at the user's request" />
+        </service>
     </application>
 
 </manifest>

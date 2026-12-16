@@ -34,13 +34,15 @@ data class GameProfile(
         fun fromJson(o: JSONObject): GameProfile = GameProfile(
             pkg = o.getString("pkg"),
             label = o.optString("label", o.getString("pkg")),
-            sensX = o.optInt("sensX", 50),
-            sensY = o.optInt("sensY", 50),
+            // coerceIn защищает от битых значений из SharedPreferences
+            sensX = o.optInt("sensX", 50).coerceIn(0, 100),
+            sensY = o.optInt("sensY", 50).coerceIn(0, 100),
             boostBefore = o.optBoolean("boost", true),
             dndOnLaunch = o.optBoolean("dnd", false),
             launchCount = o.optInt("count", 0),
             lastPlayed = o.optLong("last", 0L),
-            addedAt = o.optLong("added", System.currentTimeMillis())
+            addedAt = o.optLong("added", System.currentTimeMillis()),
+            panelOnLaunch = o.optBoolean("panel", true)
         )
     }
 }
