@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VirtualSpace" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent_orange</item>
+        <item name="colorOnPrimary">#1B0F08</item>
+        <item name="colorPrimaryContainer">#5A2A12</item>
+        <item name="colorOnPrimaryContainer">#FFE3D6</item>
+        <item name="colorSecondary">@color/status_green</item>
+        <item name="colorOnSecondary">#06210F</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">#E9EDF2</item>
+        <item name="colorSurfaceVariant">#232A35</item>
+        <item name="colorOnSurfaceVariant">#B7C0CC</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="colorOnBackground">#E9EDF2</item>
+        <item name="colorOutline">#3A4352</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>

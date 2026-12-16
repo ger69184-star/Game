@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Виртуалка</string>
+    <string name="mem_title">Память и буст</string>
+    <string name="app_version_label">Версия 1.0.0 · без интернета и рекламы</string>
+    <string name="boost">БУСТ</string>
+    <string name="boost_hint">Закроет фоновые приложения и освободит память перед игрой</string>
+    <string name="memory_free">Свободно %1$s из %2$s ГБ</string>
+    <string name="games_title">Мои игры</string>
+    <string name="empty_space">Пока пусто — нажми «+» и добавь любую игру</string>
+    <string name="empty_search">Ничего не найдено</string>
+    <string name="add_game">Добавить игру</string>
+    <string name="search_hint">Поиск по приложениям</string>
+    <string name="filter_games">Игры</string>
+    <string name="filter_all">Все приложения</string>
+    <string name="in_space">✓ В пространстве</string>
+    <string name="add">Добавить</string>
+    <string name="added_toast">Добавлено в пространство</string>
+    <string name="removed_toast">Убрано из пространства</string>
+    <string name="play">Играть</string>
+    <string name="sens_x">Чувствительность по горизонтали (X)</string>
+    <string name="sens_y">Чувствительность по вертикали (Y)</string>
+    <string name="sens_copy">Скопировать</string>
+    <string name="sens_copied">Скопировано: %1$s</string>
+    <string name="sens_hint">Значения хранятся в виртуалке. Открой чувствительность в настройках игры и выставь такие же — так будет одинаково на любом телефоне.</string>
+    <string name="sw_boost">Буст памяти перед запуском</string>
+    <string name="sw_boost_sub">Закрыть фоновые приложения за секунду до старта игры</string>
+    <string name="sw_dnd">Режим «Не беспокоить» при запуске</string>
+    <string name="sw_dnd_sub">Отключит уведомления, пока ты в игре (потребуется разрешение)</string>
+    <string name="android_settings">Настройки Android</string>
+    <string name="remove_from_space">Убрать из пространства</string>
+    <string name="remove_title">Убрать из пространства?</string>
+    <string name="remove_msg">Игра «%1$s» останется на телефоне — просто исчезнет из виртуалки.</string>
+    <string name="cancel">Отмена</string>
+    <string name="stats">Запусков: %1$d · Последний запуск: %2$s</string>
+    <string name="never">никогда</string>
+    <string name="launch_failed">Не удалось запустить — приложение удалено?</string>
+    <string name="settings_of_phone">Настройки телефона</string>
+    <string name="boost_done">Буст: закрыто фоновых приложений: %1$d</string>
+    <string name="boost_clean">Фон уже чист 👍</string>
+
+    <string name="tips_tecno">• Настройки → Дисплей → частота обновления: 120 Гц — максимально плавная картинка\n• Проведи пальцем от края экрана во время игры — откроется панель игрового режима HiOS\n• Батарея → приложения → Виртуалка → «Разрешить автозапуск», иначе HiOS может убить её в фоне\n• Скорость интерфейса: Разработчик → масштаб анимаций 0.5×</string>
+    <string name="tips_generic">• Очищай фон: кнопка «Недавние» → «Очистить всё»\n• В настройках батареи сними ограничения с игры и с этой виртуалки\n• Обновляй систему и игру — честная оптимизация лучше «ускорителей» из интернета</string>
+</resources>
