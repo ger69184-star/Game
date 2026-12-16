@@ -54,6 +54,15 @@ jobs:
           path: build.log
           if-no-files-found: ignore
 
+      - name: Report build errors as annotation
+        if: failure()
+        shell: bash
+        run: |
+          EXCERPT=$(grep -E "^e: |error:|What went wrong|FAILURE:|Caused by" -A 6 build.log 2>/dev/null | head -c 5000)
+          if [ -z "$EXCERPT" ]; then EXCERPT=$(tail -c 5000 build.log 2>/dev/null); fi
+          EXCERPT=$(printf '%s' "$EXCERPT" | tr '\n' ' ' | sed 's/%/%25/g')
+          echo "::error title=Gradle failed::$EXCERPT"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
