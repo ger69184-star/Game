@@ -1,0 +1,180 @@
+"""Юнит-тесты конфиг-загрузчика: YAML, env-переопределения, валидация."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from gameagent.config import (
+    DEFAULT_CONFIG_PATH,
+    AppConfig,
+    ConfigError,
+    load_config,
+)
+
+VALID_YAML = """
+adb:
+  serial: emulator-5554
+capture:
+  backend: minicap
+  interval_s: 0.5
+ocr:
+  engine: tesseract
+  languages: [en, ru]
+logging:
+  level: DEBUG
+"""
+
+
+def _write(tmp_path: Path, content: str) -> Path:
+    path = tmp_path / "config.yaml"
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+def test_default_config_loads() -> None:
+    cfg = load_config(DEFAULT_CONFIG_PATH, environ={})
+    assert cfg.adb.executable == "adb"
+    assert cfg.adb.serial is None
+    assert cfg.capture.backend == "screencap"
+    assert cfg.ocr.engine == "paddle"
+    assert cfg.ocr.languages == ("en",)
+    assert cfg.logging.json_logs is True
+    assert cfg.game is None
+
+
+def test_yaml_values_are_applied(tmp_path: Path) -> None:
+    cfg = load_config(_write(tmp_path, VALID_YAML), environ={})
+    assert cfg.adb.serial == "emulator-5554"
+    assert cfg.capture.backend == "minicap"
+    assert cfg.capture.interval_s == 0.5
+    assert cfg.ocr.engine == "tesseract"
+    assert cfg.ocr.languages == ("en", "ru")
+    assert cfg.logging.level == "DEBUG"
+
+
+def test_env_overrides_yaml(tmp_path: Path) -> None:
+    cfg = load_config(
+        _write(tmp_path, VALID_YAML),
+        environ={
+            "GAMEAGENT_ADB_SERIAL": "emulator-5556",
+            "GAMEAGENT_CAPTURE_INTERVAL_S": "0.25",
+            "GAMEAGENT_LOGGING_LEVEL": "ERROR",
+        },
+    )
+    assert cfg.adb.serial == "emulator-5556"  # env побеждает YAML
+    assert cfg.capture.interval_s == 0.25
+    assert cfg.logging.level == "ERROR"
+    assert cfg.ocr.engine == "tesseract"  # не тронутые поля остались
+
+
+def test_env_creates_missing_section(tmp_path: Path) -> None:
+    cfg = load_config(
+        _write(tmp_path, "logging:\n  level: INFO\n"),
+        environ={"GAMEAGENT_ADB_SERIAL": "emulator-5554"},
+    )
+    assert cfg.adb.serial == "emulator-5554"
+    assert cfg.logging.level == "INFO"
+
+
+def test_env_tuple_field_is_comma_split(tmp_path: Path) -> None:
+    cfg = load_config(
+        _write(tmp_path, VALID_YAML),
+        environ={"GAMEAGENT_OCR_LANGUAGES": "ru, en"},
+    )
+    assert cfg.ocr.languages == ("ru", "en")
+
+
+def test_env_can_set_game_section(tmp_path: Path) -> None:
+    cfg = load_config(
+        _write(tmp_path, ""),
+        environ={"GAMEAGENT_GAME_ID": "my-game"},
+    )
+    assert cfg.game is not None
+    assert cfg.game.id == "my-game"
+
+
+def test_unknown_env_vars_are_ignored(tmp_path: Path) -> None:
+    cfg = load_config(
+        _write(tmp_path, VALID_YAML),
+        environ={
+            "GAMEAGENT_LLM_API_KEY": "sk-secret",  # секрет, не поле конфига
+            "GAMEAGENT_NOT_A_SECTION_X": "1",
+            "UNRELATED_VAR": "ok",
+        },
+    )
+    assert cfg.llm.api_key_env == "GAMEAGENT_LLM_API_KEY"
+    assert cfg.ocr.engine == "tesseract"
+
+
+def test_empty_env_value_is_ignored(tmp_path: Path) -> None:
+    cfg = load_config(
+        _write(tmp_path, VALID_YAML),
+        environ={"GAMEAGENT_ADB_SERIAL": ""},
+    )
+    assert cfg.adb.serial == "emulator-5554"  # значение из YAML
+
+
+def test_missing_file_raises(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="не найден"):
+        load_config(tmp_path / "nope.yaml", environ={})
+
+
+def test_invalid_value_raises(tmp_path: Path) -> None:
+    path = _write(tmp_path, "capture:\n  interval_s: -1\n")
+    with pytest.raises(ConfigError, match="невалидна"):
+        load_config(path, environ={})
+
+
+def test_unknown_key_raises(tmp_path: Path) -> None:
+    path = _write(tmp_path, "capture:\n  fps: 30\n")
+    with pytest.raises(ConfigError, match="невалидна"):
+        load_config(path, environ={})
+
+
+def test_bad_literal_raises(tmp_path: Path) -> None:
+    path = _write(tmp_path, "capture:\n  backend: scrcpy\n")
+    with pytest.raises(ConfigError, match="невалидна"):
+        load_config(path, environ={})
+
+
+def test_broken_yaml_raises(tmp_path: Path) -> None:
+    path = _write(tmp_path, "adb: [unclosed\n")
+    with pytest.raises(ConfigError, match="YAML"):
+        load_config(path, environ={})
+
+
+def test_non_mapping_yaml_raises(tmp_path: Path) -> None:
+    path = _write(tmp_path, "- just\n- a\n- list\n")
+    with pytest.raises(ConfigError, match="словарь"):
+        load_config(path, environ={})
+
+
+def test_game_duplicate_states_raise(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "game:\n  id: g1\n  states: [menu, menu, battle]\n",
+    )
+    with pytest.raises(ConfigError, match="невалидна"):
+        load_config(path, environ={})
+
+
+def test_full_game_config_valid(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "game:\n"
+        "  id: g1\n"
+        "  package: com.example.game\n"
+        "  offer_goal: Дойти до completed\n"
+        "  states: [menu, battle, shop, ad, level_complete]\n",
+    )
+    cfg = load_config(path, environ={})
+    assert cfg.game is not None
+    assert cfg.game.package == "com.example.game"
+    assert len(cfg.game.states) == 5
+
+
+def test_appconfig_is_the_public_type() -> None:
+    cfg = load_config(DEFAULT_CONFIG_PATH, environ={})
+    assert isinstance(cfg, AppConfig)

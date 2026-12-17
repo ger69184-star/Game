@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Виртуальные окружения
+.venv/
+venv/
+env/
+
+# Инструменты
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Логи и артефакты сессий агента (кадры, траектории)
+logs/
+
+# Секреты и локальные (не-committимые) конфиги
+.env
+.env.*
+!.env.example
+configs/*.local.yaml
+*.pem
+*.key
+
+# Редакторы и ОС
+.idea/
+.vscode/
+*.swp
+.DS_Store
