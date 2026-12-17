@@ -100,3 +100,10 @@ transfer:
   reward_button_center: null
   ad_close_center: null
   # state_mapping_path: null  # default: data/registry/state_mapping/<game_id>.yaml
+
+# --- V4: транспорт к устройню (control/transport.py) -------------------------
+transport:
+  type: local_adb        # local_adb | network_adb | shizuku
+  # network_adb требует adb.address (например 192.168.1.10:5555)
+  # shizuku требует shizuku_command — TODO(unknown): реальный CLI Shizuku
+  shizuku_command: null

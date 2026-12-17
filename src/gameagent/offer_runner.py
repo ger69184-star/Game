@@ -22,7 +22,8 @@ from gameagent.control.interfaces import InputDriver
 from gameagent.control.jitter import GaussianJitter
 from gameagent.control.recovery import DeviceRecovery
 from gameagent.control.reward import OcrRewardDetector
-from gameagent.device import AdbClient, AdbError, SubprocessAdbClient
+from gameagent.control.transport import build_adb_client
+from gameagent.device import AdbClient, AdbError
 from gameagent.humanizer import HumanizerConfig, HumanizerProxy, load_humanizer_config
 from gameagent.learning.interfaces import TrajectoryStore
 from gameagent.learning.storage import JsonlTrajectoryStore
@@ -97,7 +98,8 @@ def build_executor(
     if not policy:
         raise RunnerError(f"game.policy пуст — FSM нечего делать (игра {game.id})")
 
-    client = adb if adb is not None else SubprocessAdbClient.from_config(cfg.adb)
+    # V4: источник клиента выбирается transport.type; сам агент не меняется.
+    client = adb if adb is not None else build_adb_client(cfg)
     client.connect()
     sleep_fn = sleep if sleep is not None else time.sleep
     engine = ocr if ocr is not None else create_ocr_engine(cfg.ocr)

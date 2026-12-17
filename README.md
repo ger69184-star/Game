@@ -9,13 +9,16 @@ Android-эмуляторе: запускает игру, «видит» экра
 
 > Статус: **M0 — каркас** ✅, **M1 — восприятие**, **M2 — FSM-агент**,
 > **V2.1 — данные/BC/награды** ✅, **V2.2 — transfer/RAG v2** ✅,
-> **V2.3 — триаж/self-healing** ✅ и **V3 — humanizer** ✅ (по коду):
+> **V2.3 — триаж/self-healing** ✅, **V3 — humanizer** ✅ и
+> **V4 — транспорт** ✅ (по коду):
 > траектории v2, Dataset+parquet, BC PyTorch→ONNX, награды, куррикулум,
 > приоритетный буфер; канонические состояния + transfer, RAG v2;
 > валидация ввода, self-healing FSM, triage+репро, hypothesis (CI 200),
 > шаблон бага; humanizer-прокси (логнормальные задержки, промахи,
 > «передумал», усталость/ночь) + DoD-метрики KS/энтропия/n-граммы
-> (`docs/metrics/humanizer_dod.md`).
+> (`docs/metrics/humanizer_dod.md`); транспорт LocalADB/NetworkADB/Shizuku
+> (выбор `transport.type`, замер — `scripts/bench_transport.py`,
+> `docs/transport-setup.md`).
 > Валидация на эмуляторе (классификатор ≥5 состояний, прогон оффера до
 > `completed`) — ждёт BlueStacks + установленной игры.
 
@@ -92,7 +95,8 @@ src/gameagent/
 ├── device.py            # AdbClient + SubprocessAdbClient (все вызовы с таймаутами)
 ├── offer_runner.py      # сборка агента + CLI `gameagent run-offer`
 ├── perception/          # M1: захват, OCR (Paddle→Tesseract), детекция, классификаторы
-├── control/             # M2: AdbInputDriver, джиттер, детектор награды, recovery
+├── control/             # M2: AdbInputDriver, джиттер, recovery;
+│                        # V4: transport.py (Transport, LocalADB/NetworkADB/Shizuku)
 ├── humanizer/           # V3: прокси «как человек» + метрики DoD (KS/энтропия/n-gram)
 ├── planner/             # M2: FsmOfferExecutor; V2.1: curriculum;
 │                        # V2.2: transfer (канон. состояния), rag (sqlite-vec)
@@ -179,6 +183,7 @@ uv run python -m scripts.metrics_report [--archive] [--first-n 10]
 | **V2.3** | `scripts/triage.py` + репро, hypothesis (CI 200 / nightly полный), валидация входа control, self-healing FSM (`max_stall_steps`), шаблон бага | DoD V2-таблица `docs/metrics/v2_dod.md` по 6 метрикам | ✅ **по коду**; заполнение таблицы — реальными прогонами |
 | **M3/RAG** | Планировщик: скрапер гайдов → векторная БД, RAG+LLM, вызов из FSM на неизвестном экране | LLM/RAG реально помогает на новом экране | ⬜ (входит в V2.2 RAG v2) |
 | **V3** | humanizer: прокси над control, логнормальные задержки, `calibrate_humanizer` | KS/энтропия/n-граммы сходятся (`humanizer_dod.md`) | ✅ **по коду**; замер — реальным референсом |
+| **V4** | transport: протокол, LocalADB/NetworkADB/Shizuku, `transport.type`, замер шага | замер «ПК-эмулятор vs телефон» в `docs/transport-setup.md` | ✅ **по коду**; таблица замера — на устройствах |
 | **V4** | transport: протокол Transport, LocalADB/NetworkADB/Shizuku | замер шага ПК-эмулятор vs телефон | ⬜ не начат |
 
 ## Решения перед M1 (зафиксированы 2026-12-17)
