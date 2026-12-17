@@ -18,10 +18,12 @@ from gameagent.config import (
     load_config,
 )
 from gameagent.control.input import AdbInputDriver, HumanizedInputDriver
+from gameagent.control.interfaces import InputDriver
 from gameagent.control.jitter import GaussianJitter
 from gameagent.control.recovery import DeviceRecovery
 from gameagent.control.reward import OcrRewardDetector
 from gameagent.device import AdbClient, AdbError, SubprocessAdbClient
+from gameagent.humanizer import HumanizerConfig, HumanizerProxy, load_humanizer_config
 from gameagent.learning.interfaces import TrajectoryStore
 from gameagent.learning.storage import JsonlTrajectoryStore
 from gameagent.logging_setup import get_logger, setup_logging
@@ -82,8 +84,9 @@ def build_executor(
     ocr: OcrEngine | None = None,
     store: TrajectoryStore | None = None,
     sleep: Callable[[float], None] | None = None,
+    humanizer: HumanizerConfig | None = None,
 ) -> FsmOfferExecutor:
-    """Собрать FSM-исполнителя; тесты подменяют adb/ocr/store/sleep."""
+    """Собрать FSM-исполнителя; тесты подменяют adb/ocr/store/sleep/humanizer."""
     if cfg.game is None:
         raise RunnerError(
             "в конфиге нет секции game — создай configs/<game>.yaml "
@@ -102,12 +105,19 @@ def build_executor(
         tap_jitter_px=cfg.control.tap_jitter_px,
         delay_jitter_ratio=cfg.control.delay_jitter_ratio,
     )
-    driver = HumanizedInputDriver(
-        AdbInputDriver(client, command_timeout_s=cfg.control.command_timeout_s),
-        jitter,
-        sleep=sleep_fn,
-        post_delay_s=cfg.control.post_tap_delay_s,
-    )
+    base_driver = AdbInputDriver(client, command_timeout_s=cfg.control.command_timeout_s)
+    # V3: humanizer — прокси поверх control вместо M2-джиттера, если включён
+    # (параметры — humanizer/config.yaml, стартовые/калибруемые).
+    humanizer_cfg = humanizer if humanizer is not None else load_humanizer_config()
+    if humanizer_cfg.enabled:
+        driver: InputDriver = HumanizerProxy(base_driver, humanizer_cfg, sleep=sleep_fn)
+    else:
+        driver = HumanizedInputDriver(
+            base_driver,
+            jitter,
+            sleep=sleep_fn,
+            post_delay_s=cfg.control.post_tap_delay_s,
+        )
     recovery = DeviceRecovery(
         client,
         restart_command=cfg.emulator.restart_command,
