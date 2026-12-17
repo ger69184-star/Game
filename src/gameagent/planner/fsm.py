@@ -60,6 +60,10 @@ class FsmOfferExecutor:
         swipe_duration_ms: int = 300,
         reward_config: RewardConfig | None = None,
         transfer: TransferPolicy | None = None,
+        # Self-healing (V2.3): эскалация при серии застреваний. Хук —
+        # «планировщик/рестарт игры» (см. offer_runner); None → recovery.
+        max_stall_steps: int = 5,
+        stall_handler: Callable[[str, str], bool] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         now: Callable[[], float] = time.time,
@@ -78,6 +82,8 @@ class FsmOfferExecutor:
         self._swipe_duration_ms = swipe_duration_ms
         self._reward_config = reward_config or RewardConfig()
         self._transfer = transfer
+        self._max_stall_steps = max_stall_steps
+        self._stall_handler = stall_handler
         self._sleep = sleep
         self._monotonic = monotonic
         self._now = now
@@ -99,6 +105,9 @@ class FsmOfferExecutor:
         steps: list[StepRecord] = []
         reason = "max_steps"
         final_state = ""
+        # Self-healing (V2.3): серия шагов без смены состояния.
+        stall_count = 0
+        prev_state_name = ""
 
         try:
             for step in range(1, max_steps + 1):
@@ -139,10 +148,23 @@ class FsmOfferExecutor:
                         self._log.warning("no_policy", step=step, state=state.name)
                         break
 
-                    outcome = self._execute(action)
+                    outcome = self._execute(action, screen_size=(frame.width, frame.height))
                     if outcome == "finish":
                         reason = "policy_finish"
                         break
+
+                    # Застревание: состояние не меняется и это не финал.
+                    if state.name == prev_state_name:
+                        stall_count += 1
+                    else:
+                        stall_count = 0
+                    prev_state_name = state.name
+                    if self._max_stall_steps > 0 and stall_count >= self._max_stall_steps:
+                        heal_reason = self._heal(state.name, stall_count, steps)
+                        if heal_reason is not None:
+                            reason = heal_reason
+                            break
+                        stall_count = 0
                 except AdbError as exc:
                     outcome = f"adb_error:{exc}"
                     action = None
@@ -241,7 +263,31 @@ class FsmOfferExecutor:
             return None
         return self._transfer.mapping.canonical(raw_state).value
 
-    def _execute(self, action: Action) -> str:
+    def _heal(self, state_name: str, stalls: int, steps: list[StepRecord]) -> str | None:
+        """Self-healing (V2.3): планировщик/рестарт игры → recovery.
+
+        Возвращает причину завершения, если вылечиться не удалось.
+        """
+        escalation = f"stall:{stalls}x{state_name}"
+        self._log.warning(
+            "self_healing",
+            reason=escalation,
+            state=state_name,
+            steps=len(steps),
+            handler=self._stall_handler is not None,
+        )
+        healed = False
+        if self._stall_handler is not None:
+            healed = self._stall_handler(state_name, escalation)
+        if not healed and self._recovery is not None:
+            healed = self._recovery.recover(escalation)
+        if healed:
+            self._log.info("self_healing_done", reason=escalation)
+            return None
+        self._log.error("self_healing_failed", reason=escalation)
+        return "self_healing_failed"
+
+    def _execute(self, action: Action, *, screen_size: tuple[int, int] | None = None) -> str:
         """Выполнить действие; AdbError → исход adb_error:* (без падения)."""
         try:
             return execute_action(
@@ -250,6 +296,7 @@ class FsmOfferExecutor:
                 wait=self._sleep,
                 swipe_duration_ms=self._swipe_duration_ms,
                 resolve_element=self._resolve_element if self._detector else None,
+                screen_size=screen_size,
             )
         except AdbError as exc:
             return f"adb_error:{exc}"

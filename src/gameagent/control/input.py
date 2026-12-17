@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from gameagent.control.interfaces import InputDriver, Jitter
 from gameagent.device import AdbClient
+from gameagent.logging_setup import get_logger
 from gameagent.models import Action, ActionKind
 
 # Символы, опасные для device shell в `adb shell input text ...`.
@@ -107,6 +108,63 @@ class HumanizedInputDriver:
         self._sleep(self._jitter.delay_s(self._post_delay))
 
 
+_log = get_logger("control.input")
+
+
+def _in_bounds(point: tuple[int, int], screen: tuple[int, int] | None) -> bool:
+    if screen is None:
+        return True
+    width, height = screen
+    return 0 <= point[0] < width and 0 <= point[1] < height
+
+
+def validate_action(
+    action: Action,
+    *,
+    screen_size: tuple[int, int] | None = None,
+    swipe_duration_ms: int = 300,
+) -> str | None:
+    """Валидация входа control (V2.3): None = ок, иначе — причина отказа.
+
+    Проверяет: наличие координат, попадание в экран (если известен),
+    время > 0, печатный текст. Нарушение НЕ роняет агента: вызывающая
+    сторона логирует и не отправляет действие на устройство.
+    """
+    kind = action.kind
+    if kind is ActionKind.TAP_POINT:
+        if action.point is None:
+            return "нет point"
+        if not _in_bounds(action.point, screen_size):
+            return f"точка {action.point} вне экрана {screen_size}"
+        return None
+    if kind is ActionKind.TAP_ELEMENT:
+        if not action.target:
+            return "нет target"
+        return None
+    if kind is ActionKind.SWIPE:
+        if action.point is None or action.end_point is None:
+            return "нет point/end_point"
+        for point in (action.point, action.end_point):
+            if not _in_bounds(point, screen_size):
+                return f"свайп {action.point}->{action.end_point} вне экрана {screen_size}"
+        if swipe_duration_ms <= 0:
+            return f"duration_ms={swipe_duration_ms} <= 0"
+        return None
+    if kind is ActionKind.TYPE_TEXT:
+        if not action.text:
+            return "нет text"
+        if not action.text.isprintable():
+            return "text содержит непечатаемые символы"
+        return None
+    if kind is ActionKind.WAIT:
+        if action.duration_s is not None and action.duration_s <= 0:
+            return f"duration_s={action.duration_s} <= 0"
+        return None
+    if kind is ActionKind.FINISH:
+        return None
+    return f"неизвестный kind {kind}"
+
+
 def execute_action(
     driver: InputDriver,
     action: Action,
@@ -114,16 +172,21 @@ def execute_action(
     wait: Callable[[float], None],
     swipe_duration_ms: int = 300,
     resolve_element: Callable[[str], tuple[int, int] | None] | None = None,
+    screen_size: tuple[int, int] | None = None,
 ) -> str:
     """Выполнить Action → строка-исход для лога (outcome).
 
     TAP_ELEMENT резолвится через resolve_element (детектор); None, если
     элемент не найден или детектор не подключён — это не падение, а исход.
+    Невалидный вход (см. validate_action) логируется и не отправляется.
     """
+    error = validate_action(action, screen_size=screen_size, swipe_duration_ms=swipe_duration_ms)
+    if error is not None:
+        _log.warning("action_invalid", kind=action.kind.value, reason=error)
+        return f"bad_action:{error}"
     kind = action.kind
     if kind is ActionKind.TAP_POINT:
-        if action.point is None:
-            return "bad_action:нет point"
+        assert action.point is not None
         driver.tap(*action.point)
         return "ok"
     if kind is ActionKind.TAP_ELEMENT:
@@ -132,11 +195,13 @@ def execute_action(
         center = resolve_element(action.target or "")
         if center is None:
             return "element_not_found"
+        if not _in_bounds(center, screen_size):
+            _log.warning("action_invalid", kind=kind.value, reason=f"центр {center} вне экрана")
+            return f"bad_action:центр {center} вне экрана"
         driver.tap(*center)
         return "ok"
     if kind is ActionKind.SWIPE:
-        if action.point is None or action.end_point is None:
-            return "bad_action:нет point/end_point"
+        assert action.point is not None and action.end_point is not None
         driver.swipe(
             action.point[0],
             action.point[1],
@@ -146,8 +211,7 @@ def execute_action(
         )
         return "ok"
     if kind is ActionKind.TYPE_TEXT:
-        if not action.text:
-            return "bad_action:нет text"
+        assert action.text is not None
         driver.type_text(action.text)
         return "ok"
     if kind is ActionKind.WAIT:
