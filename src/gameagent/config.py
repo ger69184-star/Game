@@ -198,6 +198,19 @@ class GameConfig(BaseModel):
         return self
 
 
+class TransportConfig(BaseModel):
+    """Выбор транспорта к устройству (V4, см. control/transport.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # local_adb — subprocess к ПК-эмулятору; network_adb — adb over TCP
+    # (телефон-хост); shizuku — команды через Shizuku (без ПК).
+    type: Literal["local_adb", "network_adb", "shizuku"] = "local_adb"
+    # Аргументы запуска Shizuku-раннера; null — TODO(unknown) до проверки
+    # реального CLI на устройстве (см. ShizukuTransport.from_config).
+    shizuku_command: tuple[str, ...] | None = None
+
+
 class RewardConfig(BaseModel):
     """Награды агента (V2.1): все значения — в конфиге."""
 
@@ -258,6 +271,7 @@ class AppConfig(BaseModel):
     reward: RewardConfig = Field(default_factory=RewardConfig)
     bc: BcConfig = Field(default_factory=BcConfig)
     transfer: TransferConfig = Field(default_factory=TransferConfig)
+    transport: TransportConfig = Field(default_factory=TransportConfig)
     game: GameConfig | None = None
 
 
