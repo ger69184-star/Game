@@ -79,9 +79,10 @@ class TrajectoryIndex:
         if target != ":memory:":
             Path(target).parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(target)
-        # В песочнице Python 3.11 расширение грузится без явного enable
-        # (проверено smoke-запросом); на иных сборках может понадобиться
-        # enable_load_extension(True) — TODO(unknown): проверить на Windows-хосте.
+        # Включаем загрузку расширений явно: сборки python-build-standalone
+        # (uv, CI) по умолчанию отдают "not authorized", системный CPython —
+        # нет; повторное включение безвредно.
+        self._conn.enable_load_extension(True)
         sqlite_vec.load(self._conn)
         self._conn.execute(
             f"""
