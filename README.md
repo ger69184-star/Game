@@ -18,7 +18,12 @@ Android-эмуляторе: запускает игру, «видит» экра
 > «передумал», усталость/ночь) + DoD-метрики KS/энтропия/n-граммы
 > (`docs/metrics/humanizer_dod.md`); транспорт LocalADB/NetworkADB/Shizuku
 > (выбор `transport.type`, замер — `scripts/bench_transport.py`,
-> `docs/transport-setup.md`).
+> `docs/transport-setup.md`);
+> **V5 — награда и сервер Termux** ✅ (по коду): анти-«гонка на скорость»
+> (скорость только в полосе, «подозрительно быстро» — штраф) —
+> `docs/algorithms/reward.md`; HTTP-сервер агента (`gameagent serve`,
+> `/health /status /run /stop /logs`) для запуска с телефона —
+> `docs/termux-setup.md`.
 > Валидация на эмуляторе (классификатор ≥5 состояний, прогон оффера до
 > `completed`) — ждёт BlueStacks + установленной игры.
 
@@ -116,8 +121,9 @@ tests/                   # юнит-тесты без эмулятора; @pytes
 ## Быстрый старт
 
 ```bash
-uv sync --locked --all-groups   # окружение из uv.lock (Python берётся из .python-version)
-./scripts/dev_check.sh          # ruff + mypy + pytest — ровно то, что в CI
+uv sync --locked --all-groups --all-extras   # ПК: всё, включая train/paddle
+uv sync --locked             # телефон (Termux): только ядро — без torch/paddle
+./scripts/dev_check.sh          # ruff + mypy + pytest — ровно то, что в CI (с extras)
 uv run pytest -m "not emu"      # только юнит-тесты
 uv run pytest -m emu            # интеграционные (нужен запущенный эмулятор; в CI не идут)
 
@@ -126,6 +132,9 @@ uv run python -m gameagent.perception.capture --dump [--config configs/<game>.ya
 
 # Прогон оффера FSM-агентом (M2): configs/<game>.yaml + лог в logs/trajectories/
 uv run python -m gameagent run-offer --game <id> [--max-steps 200] [--step-timeout 60]
+
+# V5: HTTP-сервер агента (Termux/ПК), см. docs/termux-setup.md
+uv run python -m gameagent serve --host 0.0.0.0 --port 8080
 
 # V2.1: запись действий человека для BC (нужен pynput — Windows/macOS)
 uv run python -m scripts.record_human --out logs/human
@@ -144,6 +153,9 @@ uv run python -m scripts.metrics_report [--archive] [--first-n 10]
   `GAMEAGENT_OCR_LANGUAGES=ru,en` (tuple — через запятую).
 - Секреты — только в env: LLM-ключ читается из переменной, имени которой
   `llm.api_key_env` (по умолчанию `GAMEAGENT_LLM_API_KEY`); в YAML его нет.
+- Секция `reward` (V5): `success_bonus`, полоса скорости
+  `speed_min_s..speed_bonus_threshold_s`, `rush_penalty`,
+  `clean_run_bonus` — формула и калибровка: `docs/algorithms/reward.md`.
 - Неизвестные ключи в YAML — ошибка (`extra="forbid"`): опечатки видны сразу.
 
 ## Логи
@@ -184,7 +196,7 @@ uv run python -m scripts.metrics_report [--archive] [--first-n 10]
 | **M3/RAG** | Планировщик: скрапер гайдов → векторная БД, RAG+LLM, вызов из FSM на неизвестном экране | LLM/RAG реально помогает на новом экране | ⬜ (входит в V2.2 RAG v2) |
 | **V3** | humanizer: прокси над control, логнормальные задержки, `calibrate_humanizer` | KS/энтропия/n-граммы сходятся (`humanizer_dod.md`) | ✅ **по коду**; замер — реальным референсом |
 | **V4** | transport: протокол, LocalADB/NetworkADB/Shizuku, `transport.type`, замер шага | замер «ПК-эмулятор vs телефон» в `docs/transport-setup.md` | ✅ **по коду**; таблица замера — на устройствах |
-| **V4** | transport: протокол Transport, LocalADB/NetworkADB/Shizuku | замер шага ПК-эмулятор vs телефон | ⬜ не начат |
+| **V5** | награда анти-«гонка на скорость» + HTTP-сервер для Termux (`serve`) | pytest зелёный; `gameagent serve` отвечает по HTTP (реальный прогон — на телефоне) | ✅ **по коду**; прогон сервера — на устройстве |
 
 ## Решения перед M1 (зафиксированы 2026-12-17)
 

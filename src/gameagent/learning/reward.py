@@ -34,19 +34,66 @@ def compute_reward(
     return config.neutral
 
 
+# Исходы, из-за которых проход считается «нечистым» (анти-качество).
+_DIRTY_PREFIXES = ("bad_action", "adb_error", "unknown")
+_DIRTY_OUTCOMES = frozenset({"element_not_found", "stalled"})
+
+
+def is_dirty_outcome(outcome: str) -> bool:
+    """Сбой ввода/захвата/залипания (используется и в metrics_report)."""
+    if outcome in _DIRTY_OUTCOMES:
+        return True
+    return outcome.startswith(_DIRTY_PREFIXES)
+
+
+def is_clean_run(trajectory: Trajectory) -> bool:
+    """Ни одного сбоя ввода/захвата/залипания во всей сессии."""
+    return not any(is_dirty_outcome(step.outcome) for step in trajectory.steps)
+
+
+def reward_breakdown(
+    trajectory: Trajectory,
+    config: RewardConfig,
+) -> dict[str, float]:
+    """Разбивка награды сессии: шаги + поощрения/штрафы (для лога/метрик).
+
+    Анти-«гонка на скорость» (V5):
+    - success_bonus — главное: завершить оффер;
+    - clean_run_bonus — поощрение за качество (нет ошибок/залипаний);
+    - speed_bonus — только в полосе [speed_min_s, threshold];
+    - rush_penalty — проход быстрее speed_min_s: бонуса нет, штраф.
+    """
+    parts: dict[str, float] = {
+        "steps": sum(
+            compute_reward(step.state, step.outcome, 0.0, config) for step in trajectory.steps
+        ),
+        "success": 0.0,
+        "speed": 0.0,
+        "rush": 0.0,
+        "clean": 0.0,
+    }
+    if not trajectory.success or trajectory.finished_at is None:
+        return parts
+    parts["success"] = config.success_bonus
+    duration = trajectory.finished_at - trajectory.started_at
+    if duration < config.speed_min_s:
+        parts["rush"] = config.rush_penalty
+    elif duration <= config.speed_bonus_threshold_s:
+        parts["speed"] = config.speed_bonus
+    if is_clean_run(trajectory):
+        parts["clean"] = config.clean_run_bonus
+    return parts
+
+
 def trajectory_total_reward(
     trajectory: Trajectory,
     config: RewardConfig,
     *,
     build_hash: str = "",
 ) -> float:
-    """Сумма наград + скоростной бонус, если проход быстрее порога."""
-    total = sum(compute_reward(step.state, step.outcome, 0.0, config) for step in trajectory.steps)
-    if config.speed_bonus and trajectory.finished_at is not None and trajectory.success:
-        duration = trajectory.finished_at - trajectory.started_at
-        if 0 < duration <= config.speed_bonus_threshold_s:
-            total += config.speed_bonus
-    return total
+    """Сумма частей reward_breakdown (build_hash — для сигнатуры API)."""
+    del build_hash
+    return sum(reward_breakdown(trajectory, config).values())
 
 
 def with_rewards(

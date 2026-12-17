@@ -156,6 +156,44 @@ def test_fsm_success_via_reward() -> None:
     assert all(step.outcome == "ok" for step in trajectory.steps)
 
 
+def test_fsm_logs_trajectory_reward() -> None:
+    """Наблюдаемость V5: в лог попадает разбивка trajectory_reward."""
+
+    class Recorder:
+        def __init__(self) -> None:
+            self.events: list[tuple[str, dict[str, object]]] = []
+
+        def info(self, event: str, **fields: object) -> None:
+            self.events.append((event, fields))
+
+        def warning(self, event: str, **fields: object) -> None:
+            self.events.append((event, fields))
+
+        def error(self, event: str, **fields: object) -> None:
+            self.events.append((event, fields))
+
+    ocr = QueueOcr([_tokens("Play"), _tokens("Play"), _tokens("Reward granted")])
+    executor = _executor(
+        ocr=ocr, driver=cast(InputDriver, FakeDriver()), policy=MENU_POLICY, store=FakeStore()
+    )
+    recorder = Recorder()
+    executor._log = recorder  # type: ignore[assignment]  # подмена бэкенда логирования
+
+    result = executor.run("дойти до completed", max_steps=10, step_timeout_s=60.0)
+
+    assert result.success is True
+    events = [fields for event, fields in recorder.events if event == "trajectory_reward"]
+    assert events, "нет лога trajectory_reward"
+    fields = events[-1]
+    assert fields["success"] is True
+    assert fields["success_bonus"] == 2.0  # анти-«гонка на скорость»: бонус результата
+    assert fields["clean"] == 1.0  # чистый проход (без ошибок/залипаний)
+    # фейки мгновенны (<60 c) → мгновенный проход получает штраф, а не бонус
+    assert fields["rush"] == -1.0
+    assert fields["speed"] == 0.0
+    assert fields["total"] == 2.0
+
+
 def test_fsm_stops_when_policy_missing() -> None:
     executor = _executor(
         ocr=QueueOcr([_tokens("whatever")]),

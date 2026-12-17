@@ -16,7 +16,7 @@ from gameagent.build import get_build_hash
 from gameagent.config import RewardConfig
 from gameagent.control.input import execute_action
 from gameagent.device import AdbError
-from gameagent.learning.reward import trajectory_total_reward, with_rewards
+from gameagent.learning.reward import reward_breakdown, with_rewards
 from gameagent.logging_setup import get_logger
 from gameagent.models import (
     SCHEMA_VERSION,
@@ -64,6 +64,8 @@ class FsmOfferExecutor:
         # «планировщик/рестарт игры» (см. offer_runner); None → recovery.
         max_stall_steps: int = 5,
         stall_handler: Callable[[str, str], bool] | None = None,
+        # Кооперативная остановка (V5, сервер): вызывается перед каждым шагом.
+        should_stop: Callable[[], bool] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         now: Callable[[], float] = time.time,
@@ -84,6 +86,7 @@ class FsmOfferExecutor:
         self._transfer = transfer
         self._max_stall_steps = max_stall_steps
         self._stall_handler = stall_handler
+        self._should_stop = should_stop
         self._sleep = sleep
         self._monotonic = monotonic
         self._now = now
@@ -111,6 +114,10 @@ class FsmOfferExecutor:
 
         try:
             for step in range(1, max_steps + 1):
+                if self._should_stop is not None and self._should_stop():
+                    reason = "cancelled"
+                    self._log.warning("run_cancelled", step=step, steps=len(steps))
+                    break
                 step_started = self._monotonic()
                 state: ScreenState | None = None
                 action: Action | None = None
@@ -231,6 +238,7 @@ class FsmOfferExecutor:
                 finished_at=self._now(),
                 success=success,
             )
+            breakdown = reward_breakdown(base, self._reward_config)
             trajectory = Trajectory(
                 game_id=base.game_id,
                 offer_id=base.offer_id,
@@ -242,7 +250,21 @@ class FsmOfferExecutor:
                 session_id=session_id,
                 build_hash=build,
                 policy_version=policy_id,
-                total_reward=trajectory_total_reward(base, self._reward_config),
+                total_reward=sum(breakdown.values()),
+            )
+            # Разбивка отдельными полями: ключ breakdown["success"] (бонус)
+            # конфликтовал бы с булевым success= — поэтому бонус логируем
+            # как success_bonus.
+            self._log.info(
+                "trajectory_reward",
+                session_id=session_id,
+                success=base.success,
+                steps=breakdown.get("steps", 0.0),
+                success_bonus=breakdown.get("success", 0.0),
+                speed=breakdown.get("speed", 0.0),
+                rush=breakdown.get("rush", 0.0),
+                clean=breakdown.get("clean", 0.0),
+                total=sum(breakdown.values()),
             )
             if self._store is not None:
                 try:

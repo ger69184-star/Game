@@ -3,7 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy src tests
-uv run pytest -m "not emu"
+# Тяжёлые extras (train/paddle) — только здесь; без них на телефоне (Termux).
+uv sync --locked --all-groups --all-extras
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync mypy src tests
+uv run --no-sync pytest -m "not emu"

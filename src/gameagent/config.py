@@ -212,15 +212,28 @@ class TransportConfig(BaseModel):
 
 
 class RewardConfig(BaseModel):
-    """Награды агента (V2.1): все значения — в конфиге."""
+    """Награды агента (V2.1/V5): все значения — в конфиге.
+
+    Философия поощрения (анти-«гонка на скорость», docs/algorithms/reward.md):
+    главное — ЗАВЕРШИТЬ оффер и сделать это ЧИСТО; скорость поощряется
+    только внутри разумной полосы, а подозрительно быстрый проход штрафуется.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     progress: float = 1.0  # + за прогресс по офферу
     timeout: float = -1.0  # - за таймаут
     neutral: float = 0.0  # нейтральный шаг
-    speed_bonus: float = 0.5  # бонус за быстрый проход
+    # Главное поощрение: успешное завершение (а не скорость).
+    success_bonus: float = 2.0
+    # Скорость — ТОЛЬКО в полосе [speed_min_s, speed_bonus_threshold_s]:
+    speed_bonus: float = 0.5
     speed_bonus_threshold_s: float = Field(default=120.0, gt=0)
+    speed_min_s: float = Field(default=60.0, gt=0)  # быстрее — «подозрительно»
+    # Ниже speed_min_s: бонуса нет + штраф (анти-оптимизация чисто на время).
+    rush_penalty: float = -1.0
+    # Поощрение за качество: успешный проход без ошибок ввода/залипаний.
+    clean_run_bonus: float = 1.0
     # Состояния, считающиеся прогрессом (заполняется в configs/<game>.yaml).
     progress_states: tuple[str, ...] = ()
 
