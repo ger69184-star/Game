@@ -75,8 +75,14 @@ reward:
   progress: 1.0
   timeout: -1.0
   neutral: 0.0
+  # Поощрение (V5): главное — завершить и сделать чисто, не быстро.
+  success_bonus: 2.0
+  clean_run_bonus: 1.0
+  # Скорость — только в полосе [60с .. 120с]; быстрее = подозрительно:
   speed_bonus: 0.5
+  speed_min_s: 60
   speed_bonus_threshold_s: 120
+  rush_penalty: -1.0
   # Состояния, считающиеся прогрессом по офферу (дополняется в configs/<game>.yaml).
   progress_states: []
 

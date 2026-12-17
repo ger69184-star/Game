@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from collections.abc import Callable
@@ -86,6 +87,7 @@ def build_executor(
     store: TrajectoryStore | None = None,
     sleep: Callable[[float], None] | None = None,
     humanizer: HumanizerConfig | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> FsmOfferExecutor:
     """Собрать FSM-исполнителя; тесты подменяют adb/ocr/store/sleep/humanizer."""
     if cfg.game is None:
@@ -143,6 +145,7 @@ def build_executor(
         transfer=_build_transfer(cfg),
         max_stall_steps=cfg.control.max_stall_steps,
         stall_handler=_build_stall_handler(cfg, adb),
+        should_stop=should_stop,
         sleep=sleep_fn,
     )
 
@@ -250,7 +253,35 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_CONFIG_PATH,
         help="базовый конфиг поверх него кладётся configs/<game>.yaml",
     )
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="HTTP-сервер агента: /health /status /run /stop /logs (V5, Termux)",
+    )
+    serve_parser.add_argument("--host", default="0.0.0.0")
+    serve_parser.add_argument("--port", type=int, default=8080)
+    serve_parser.add_argument(
+        "--token",
+        default=None,
+        help="Bearer-токен; по умолчанию env GAMEAGENT_SERVER_TOKEN",
+    )
     args = parser.parse_args(argv)
+
+    if args.command == "serve":
+        from gameagent.server import AgentServer
+
+        server = AgentServer(host=args.host, port=args.port, token=args.token)
+        logger = get_logger("runner")
+        logger.info(
+            "serve_start",
+            url=server.url,
+            auth=bool(args.token or os.environ.get("GAMEAGENT_SERVER_TOKEN")),
+        )
+        print(f"Слушаю {server.url}")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nостановлено.")
+        return 0
 
     if args.command == "run-offer":
         game_path = game_config_path(args.game)

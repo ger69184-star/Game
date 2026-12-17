@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from gameagent.learning.dataset import Dataset, StepRow  # noqa: E402
+from gameagent.learning.reward import is_dirty_outcome  # noqa: E402
 from gameagent.learning.storage import DEFAULT_TRAJECTORIES_DIR  # noqa: E402
 
 _SUCCESS_OUTCOMES = frozenset({"reward_granted", "offer_completed"})
@@ -35,6 +36,7 @@ class _Session:
     first: float = field(default=0.0)
     last: float = field(default=0.0)
     success: bool = False
+    clean: bool = True  # ни одного сбоя ввода/залипания (метрика V5)
 
 
 def _sessions(dataset: Dataset) -> dict[str, _Session]:
@@ -51,6 +53,8 @@ def _sessions(dataset: Dataset) -> dict[str, _Session]:
         entry.last = max(entry.last, row.ts)
         if row.outcome in _SUCCESS_OUTCOMES:
             entry.success = True
+        if is_dirty_outcome(row.outcome):
+            entry.clean = False
     return sessions
 
 
@@ -88,20 +92,21 @@ def _report(dataset: Dataset) -> str:
         groups[(session.build, session.policy)].append(session)
 
     lines = [
-        "| build | policy | сессии | success rate | награда/сессия | шагов/сессия |",
-        "|---|---|---:|---:|---:|---:|",
+        "| build | policy | сессии | success rate | чистых | награда/сессия | шагов/сессия |",
+        "|---|---|---:|---:|---:|---:|---:|",
     ]
     for (build, policy), entries in sorted(groups.items()):
         n = len(entries)
         successes = sum(1 for entry in entries if entry.success)
+        clean = sum(1 for entry in entries if entry.clean)
         reward = sum(entry.reward for entry in entries) / n
         steps = sum(entry.steps for entry in entries) / n
         lines.append(
             f"| {build or '-'} | {policy or '-'} | {n} | {successes / n:.2f} "
-            f"| {reward:.2f} | {steps:.1f} |"
+            f"| {clean / n:.2f} | {reward:.2f} | {steps:.1f} |"
         )
     if not sessions:
-        lines.append("| - | - | 0 | - | - | - |")
+        lines.append("| - | - | 0 | - | - | - | - |")
     return "\n".join(lines)
 
 

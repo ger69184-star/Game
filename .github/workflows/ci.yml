@@ -18,22 +18,22 @@ jobs:
         run: uv python install
 
       - name: Установка зависимостей (uv.lock не должен расходиться)
-        run: uv sync --locked --all-groups
+        run: uv sync --locked --all-groups --all-extras
 
       - name: ruff check
-        run: uv run ruff check .
+        run: uv run --no-sync ruff check .
 
       - name: ruff format --check
-        run: uv run ruff format --check .
+        run: uv run --no-sync ruff format --check .
 
       - name: mypy
-        run: uv run mypy src tests
+        run: uv run --no-sync mypy src tests
 
       - name: pytest (без эмулятора)
         run: |
           set +e
           rm -f pytest.xml
-          uv run pytest -m "not emu" -q --junitxml=pytest.xml
+          uv run --no-sync pytest -m "not emu" -q --junitxml=pytest.xml
           code=$?
           if [ "$code" -ne 0 ]; then
             # Падения уходят в annotations PR/чека (читаемы через API).
