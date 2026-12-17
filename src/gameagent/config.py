@@ -195,6 +195,36 @@ class GameConfig(BaseModel):
         return self
 
 
+class RewardConfig(BaseModel):
+    """Награды агента (V2.1): все значения — в конфиге."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    progress: float = 1.0  # + за прогресс по офферу
+    timeout: float = -1.0  # - за таймаут
+    neutral: float = 0.0  # нейтральный шаг
+    speed_bonus: float = 0.5  # бонус за быстрый проход
+    speed_bonus_threshold_s: float = Field(default=120.0, gt=0)
+    # Состояния, считающиеся прогрессом (заполняется в configs/<game>.yaml).
+    progress_states: tuple[str, ...] = ()
+
+
+class BcConfig(BaseModel):
+    """Гиперпараметры imitation learning (V2.1, learning/bc.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    embedding_dim: int = Field(default=64, gt=0)
+    hidden_dim: int = Field(default=128, gt=0)
+    epochs: int = Field(default=30, gt=0)
+    lr: float = Field(default=1e-3, gt=0)
+    batch_size: int = Field(default=32, gt=0)
+    val_split: float = Field(default=0.2, ge=0, lt=0.5)
+    seed: int = 42
+    top_k: tuple[int, ...] = (1, 3)
+    onnx_opset: int = Field(default=17, ge=11)
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -205,6 +235,8 @@ class AppConfig(BaseModel):
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
     control: ControlConfig = Field(default_factory=ControlConfig)
     emulator: EmulatorConfig = Field(default_factory=EmulatorConfig)
+    reward: RewardConfig = Field(default_factory=RewardConfig)
+    bc: BcConfig = Field(default_factory=BcConfig)
     game: GameConfig | None = None
 
 

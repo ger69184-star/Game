@@ -126,6 +126,7 @@ def build_executor(
         store=trajectory_store,
         game_id=game.id,
         swipe_duration_ms=cfg.control.swipe_duration_ms,
+        reward_config=cfg.reward,
         sleep=sleep_fn,
     )
 

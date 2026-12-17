@@ -7,9 +7,11 @@ Android-эмуляторе: запускает игру, «видит» экра
 агент учится застревать реже. Планирование верхнего уровня опирается на гайды
 из интернета (RAG), исполнение — на детерминированные скрипты и FSM.
 
-> Статус: **M0 — каркас** ✅. **M1 — восприятие** и **M2 — FSM-агент**:
-> код и тесты готовы, валидация на эмуляторе (классификатор ≥5 состояний,
-> прогон оффера до `completed`) — ждёт BlueStacks + установленной игры.
+> Статус: **M0 — каркас** ✅, **M1 — восприятие**, **M2 — FSM-агент**,
+> **V2.1 — данные/BC/награды** ✅ (по коду: траектории v2, Dataset+parquet,
+> record_human, BC PyTorch→ONNX, награды, куррикулум, приоритетный буфер).
+> Валидация на эмуляторе (классификатор ≥5 состояний, прогон оффера до
+> `completed`) — ждёт BlueStacks + установленной игры.
 
 ## Схема проекта
 
@@ -51,10 +53,12 @@ Android-эмуляторе: запускает игру, «видит» экра
 | pytest | 9.2.0 | тесты (медленные — с маркером `emu`) |
 | ruff | 0.17.7 | линт + формат |
 | mypy | 2.5.0 (`strict`) | типизация |
-| PaddleOCR / Tesseract | фиксируются в M1 | OCR (основной + фолбэк) |
-| OpenCV | фиксируется в M1 | детекция UI по шаблонам (YOLO — M4) |
-| scikit-learn / ONNX | фиксируется в M1 | классификатор состояний |
-| ChromaDB / sqlite-vec | фиксируется в M3 | векторная БД гайдов |
+| PaddleOCR / pytesseract | 3.8.0 / 0.3.13 | OCR (основной + фолбэк) |
+| OpenCV | 4.10.0.84 (headless) | детекция UI по шаблонам |
+| scikit-learn | 1.9.1 | классификатор состояний |
+| torch / onnxruntime / onnx | 2.16.0 / 1.32.0 / 1.23.2 | imitation learning (V2.1): обучение → ONNX-инференс |
+| pyarrow | 26.0.1 | архив траекторий в parquet (V2.1) |
+| sqlite-vec | 0.1.9 | векторная БД гайдов/траекторий (V2.2 RAG v2) |
 
 **Почему uv, а не poetry.** Выбран [uv](https://github.com/astral-sh/uv):
 он закрывает весь цикл одним бинарником (создание окружения, разрешение и
@@ -75,13 +79,19 @@ scripts/dev_check.sh     # локальный прогон CI-проверок
 src/gameagent/
 ├── config.py            # YAML + GAMEAGENT_* env + base-merge, валидация (ConfigError)
 ├── logging_setup.py     # structlog → logs/gameagent.log
-├── models.py            # общие DTO (Frame, ScreenState, Action, Trajectory, …)
+├── models.py            # DTO + схема траекторий v2 (SCHEMA_VERSION, action_key, policy_version)
+├── build.py             # get_build_hash → поле build_hash траекторий (V2.1)
 ├── device.py            # AdbClient + SubprocessAdbClient (все вызовы с таймаутами)
 ├── offer_runner.py      # сборка агента + CLI `gameagent run-offer`
 ├── perception/          # M1: захват, OCR (Paddle→Tesseract), детекция, классификаторы
 ├── control/             # M2: AdbInputDriver, джиттер, детектор награды, recovery
-├── planner/             # M2: FsmOfferExecutor; M3: RAG/LLM-планировщик
-└── learning/            # M2: JsonlTrajectoryStore; M3: critique; M4: опыт
+├── planner/             # M2: FsmOfferExecutor; V2.1: curriculum; M3: RAG/LLM
+├── learning/            # V2.1: dataset (parquet), reward, bc (PyTorch→ONNX),
+│                        #        replay (приоритетный буфер), humanlog (F9-журнал)
+scripts/
+├── dev_check.sh         # линт+тесты (CI-проверки локально)
+├── record_human.py      # V2.1: запись действий человека → logs/human/<date>.jsonl
+└── metrics_report.py    # V2.1: отчёт по траекториям (награды/успехи по build)
 tests/                   # юнит-тесты без эмулятора; @pytest.mark.emu — интеграционные
 .github/workflows/ci.yml # ruff check, ruff format --check, mypy, pytest
 ```
@@ -99,6 +109,11 @@ uv run python -m gameagent.perception.capture --dump [--config configs/<game>.ya
 
 # Прогон оффера FSM-агентом (M2): configs/<game>.yaml + лог в logs/trajectories/
 uv run python -m gameagent run-offer --game <id> [--max-steps 200] [--step-timeout 60]
+
+# V2.1: запись действий человека для BC (нужен pynput — Windows/macOS)
+uv run python -m scripts.record_human --out logs/human
+# V2.1: отчёт по накопленным траекториям
+uv run python -m scripts.metrics_report [--archive]
 ```
 
 ## Конфигурация
@@ -117,8 +132,10 @@ uv run python -m gameagent run-offer --game <id> [--max-steps 200] [--step-timeo
 
 - `logs/gameagent.log` — JSON-строки structlog: `timestamp`, `level`, `event`
   и произвольные поля шага (`state`, `action`, `outcome`, …).
-- `logs/trajectories/*.jsonl` — траектории сессий (M2); `logs/frames/` —
-  дампы кадров для разметки. Каталог `logs/` в `.gitignore`.
+- `logs/trajectories/*.jsonl` — траектории сессий (M2), схема v2 (V2.1:
+  `reward`, `session_id`, `build_hash`, `policy_version`, `total_reward`);
+  `logs/human/<date>.jsonl` — журнал действий человека (V2.1, для BC);
+  `logs/frames/` — дампы кадров для разметки. Каталог `logs/` в `.gitignore`.
 
 ## Тесты и CI
 
@@ -143,8 +160,12 @@ uv run python -m gameagent run-offer --game <id> [--max-steps 200] [--step-timeo
 | **M0** | Каркас: 4 модуля с `Protocol`, конфиг-загрузчик, логгер, скелет-тесты, CI | репо собирается, CI зелёный | ✅ **готово** |
 | **M1** | Восприятие: захват ADB, OCR (Paddle→Tesseract), детекция шаблонами, классификатор ≥5 состояний, CLI `--dump` | классификатор стабильно различает 5+ состояний на конкретной игре | 🛠 код+тесты готовы, нужен прогон на эмуляторе |
 | **M2** | FSM-агент: control (tap/swipe + джиттер), детектор награды, `run-offer`, JSONL-траектории, recovery | один оффер проходится до `completed` под наблюдением | 🛠 код+тесты готовы, нужен прогон на эмуляторе |
-| **M3** | Планировщик: скрапер гайдов → векторная БД, RAG+LLM, вызов из FSM на неизвестном экране, self-critique | LLM/RAG реально помогает на новом экране | ⬜ не начат |
-| **M4** | Обучение: индекс траекторий, imitation learning, дообучение, success rate «до/после» | агент показывает улучшение на повторных сессиях | ⬜ не начат |
+| **V2.1** | Данные и BC: схема траекторий v2, Dataset+parquet, `record_human`, BC PyTorch→ONNX, награды, куррикулум, приоритетный буфер | pytest зелёный; baseline top-1/top-3 в `docs/metrics/bc_baseline.md` | ✅ **по коду** (реальные данные — на хосте) |
+| **V2.2** | Канонические состояния + маппинг, transfer-политики, RAG v2 по похожим траекториям | success rate первых N сессий до/после | ⬜ не начат |
+| **V2.3** | triage-скрипт, hypothesis-тесты, валидация входа control, self-healing FSM, шаблон бага | DoD V2-таблица «baseline → v2» по 6 метрикам | ⬜ не начат |
+| **M3/RAG** | Планировщик: скрапер гайдов → векторная БД, RAG+LLM, вызов из FSM на неизвестном экране | LLM/RAG реально помогает на новом экране | ⬜ (входит в V2.2 RAG v2) |
+| **V3** | humanizer: прокси над control, логнормальные задержки, калибровка | KS-тест/энтропия/n-граммы сходятся с человеком | ⬜ не начат |
+| **V4** | transport: протокол Transport, LocalADB/NetworkADB/Shizuku | замер шага ПК-эмулятор vs телефон | ⬜ не начат |
 
 ## Решения перед M1 (зафиксированы 2026-12-17)
 

@@ -10,7 +10,12 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from gameagent.models import Action, ActionKind, StepRecord, Trajectory
+from gameagent.models import (
+    StepRecord,
+    Trajectory,
+    action_from_dict,
+    action_to_dict,
+)
 
 DEFAULT_TRAJECTORIES_DIR = Path("logs/trajectories")
 
@@ -19,36 +24,13 @@ class TrajectoryStorageError(RuntimeError):
     """Ошибка чтения/записи траекторий."""
 
 
-def action_to_dict(action: Action) -> dict[str, object]:
-    return {
-        "kind": action.kind.value,
-        "target": action.target,
-        "point": list(action.point) if action.point else None,
-        "end_point": list(action.end_point) if action.end_point else None,
-        "text": action.text,
-        "duration_s": action.duration_s,
-    }
-
-
-def action_from_dict(data: dict[str, object]) -> Action:
-    def _point(value: object) -> tuple[int, int] | None:
-        if isinstance(value, (list, tuple)) and len(value) == 2:
-            return (int(value[0]), int(value[1]))
-        return None
-
-    duration = data.get("duration_s")
-    return Action(
-        kind=ActionKind(str(data["kind"])),
-        target=str(data["target"]) if data.get("target") is not None else None,
-        point=_point(data.get("point")),
-        end_point=_point(data.get("end_point")),
-        text=str(data["text"]) if data.get("text") is not None else None,
-        duration_s=float(duration) if isinstance(duration, (int, float)) else None,
-    )
-
-
 def trajectory_to_json(trajectory: Trajectory) -> str:
     payload = {
+        "schema_version": trajectory.schema_version,
+        "session_id": trajectory.session_id,
+        "build_hash": trajectory.build_hash,
+        "policy_version": trajectory.policy_version,
+        "total_reward": trajectory.total_reward,
         "game_id": trajectory.game_id,
         "offer_id": trajectory.offer_id,
         "started_at": trajectory.started_at,
@@ -61,6 +43,10 @@ def trajectory_to_json(trajectory: Trajectory) -> str:
                 "outcome": step.outcome,
                 "extra": dict(step.extra),
                 "action": action_to_dict(step.action),
+                "reward": step.reward,
+                "session_id": step.session_id,
+                "build_hash": step.build_hash,
+                "policy_version": step.policy_version,
             }
             for step in trajectory.steps
         ],
@@ -77,6 +63,11 @@ def trajectory_from_json(line: str) -> Trajectory:
             action=action_from_dict(step["action"]),
             outcome=str(step["outcome"]),
             extra={str(k): str(v) for k, v in dict(step.get("extra", {})).items()},
+            # V2.1: старые строки (v1) получают default-значения.
+            reward=float(step.get("reward", 0.0)),
+            session_id=str(step.get("session_id", "")),
+            build_hash=str(step.get("build_hash", "")),
+            policy_version=str(step.get("policy_version", "")),
         )
         for step in data.get("steps", [])
     )
@@ -87,6 +78,11 @@ def trajectory_from_json(line: str) -> Trajectory:
         started_at=float(data["started_at"]),
         finished_at=(float(data["finished_at"]) if data.get("finished_at") is not None else None),
         success=bool(data["success"]),
+        schema_version=int(data.get("schema_version", 1)),
+        session_id=str(data.get("session_id", "")),
+        build_hash=str(data.get("build_hash", "")),
+        policy_version=str(data.get("policy_version", "")),
+        total_reward=float(data.get("total_reward", 0.0)),
     )
 
 
