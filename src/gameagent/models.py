@@ -60,6 +60,18 @@ class ScreenState:
     frame_timestamp: float = 0.0
 
 
+class CanonicalState(StrEnum):
+    """Канонические состояния экрана (V2.2): общий язык всех игр."""
+
+    MENU = "MENU"
+    COMBAT = "COMBAT"
+    SHOP = "SHOP"
+    REWARD = "REWARD"
+    AD = "AD"
+    LOADING = "LOADING"
+    UNKNOWN = "UNKNOWN"
+
+
 class ActionKind(StrEnum):
     """Типы действий, которые умеет планировщик/FSM (M2/M3)."""
 
