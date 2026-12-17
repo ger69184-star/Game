@@ -1,0 +1,38 @@
+# Базовая конфигурация gameagent (M0).
+# Поля-секции описаны в src/gameagent/config.py; любое значение можно
+# переопределить переменной окружения GAMEAGENT_<СЕКЦИЯ>_<ПОЛЕ>
+# (например, GAMEAGENT_ADB_SERIAL=emulator-5554).
+# Секция game заполняется в configs/<game>.yaml и подключается в M1.
+
+adb:
+  executable: adb          # путь к бинарнику adb (или просто "adb" из PATH)
+  serial: null             # например "emulator-5554"; null — если устройство одно
+  connect_timeout_s: 10.0
+  command_timeout_s: 30.0
+
+capture:
+  backend: screencap       # screencap | minicap (реализация — M1)
+  interval_s: 1.0          # целевой интервал между кадрами при непрерывном захвате
+  output_dir: logs/frames  # куда сохраняются дампы кадров (--dump)
+
+ocr:
+  engine: paddle           # paddle (основной) | tesseract (фолбэк) — M1
+  languages: [en]
+  min_confidence: 0.5      # токены ниже порога отбрасываются парсером
+
+llm:                       # используется планировщиком в M3; ключ — только через env
+  base_url: https://api.openai.com/v1
+  model: gpt-4o-mini
+  api_key_env: GAMEAGENT_LLM_API_KEY   # имя переменной окружения с секретом
+  timeout_s: 60.0
+
+logging:
+  level: INFO              # DEBUG | INFO | WARNING | ERROR
+  directory: logs
+  json_logs: true          # JSON-строки в logs/gameagent.log
+
+# game:
+#   id: <game-id>                    # идентификатор игры, ключ configs/<game>.yaml
+#   package: <android.package.name>  # пакет для запуска на эмуляторе
+#   offer_goal: "Дойти до статуса completed"
+#   states: [menu, battle, shop, ad, level_complete]   # минимум 5 состояний — M1
