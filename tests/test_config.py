@@ -228,3 +228,71 @@ def test_adb_address_field(tmp_path: Path) -> None:
 def test_appconfig_is_the_public_type() -> None:
     cfg = load_config(DEFAULT_CONFIG_PATH, environ={})
     assert isinstance(cfg, AppConfig)
+
+
+# ------------------------------------------------------------------- M2: секции
+
+
+def test_control_and_emulator_sections(tmp_path: Path) -> None:
+    base = load_config(DEFAULT_CONFIG_PATH, environ={})
+    assert base.control.tap_jitter_px == 6.0
+    assert base.emulator.restart_command is None
+
+    path = _write(
+        tmp_path,
+        "control:\n  tap_jitter_px: 2.5\n  swipe_duration_ms: 150\n"
+        "emulator:\n  restart_command: [/bin/emu, --restart]\n",
+    )
+    cfg = load_config(path, environ={})
+    assert cfg.control.tap_jitter_px == 2.5
+    assert cfg.control.swipe_duration_ms == 150
+    assert cfg.emulator.restart_command == ("/bin/emu", "--restart")
+
+
+def test_control_env_override(tmp_path: Path) -> None:
+    cfg = load_config(
+        DEFAULT_CONFIG_PATH,
+        environ={"GAMEAGENT_CONTROL_TAP_JITTER_PX": "1.5"},
+    )
+    assert cfg.control.tap_jitter_px == 1.5
+
+
+def test_base_and_game_merge(tmp_path: Path) -> None:
+    game = _write(
+        tmp_path,
+        "capture:\n  interval_s: 0.25\n"
+        "game:\n  id: merged\n  states: [menu]\n  policy:\n    menu: {kind: finish}\n",
+    )
+    cfg = load_config(game, base=DEFAULT_CONFIG_PATH, environ={})
+    # из base
+    assert cfg.adb.executable == "adb"
+    assert cfg.ocr.engine == "paddle"
+    # переопределение из game-файла
+    assert cfg.capture.interval_s == 0.25
+    # секция game
+    assert cfg.game is not None and cfg.game.id == "merged"
+
+
+def test_policy_requires_kind_specific_fields(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "game:\n  id: g\n  states: [menu]\n  policy:\n    menu: {kind: tap_point}\n",  # нет point
+    )
+    with pytest.raises(ConfigError, match="TAP_POINT требует point"):
+        load_config(path, environ={})
+
+    path2 = _write(
+        tmp_path,
+        "game:\n  id: g\n  states: [menu]\n  policy:\n    menu: {kind: swipe, point: [1, 2]}\n",
+    )
+    with pytest.raises(ConfigError, match="SWIPE требует"):
+        load_config(path2, environ={})
+
+
+def test_policy_state_must_exist(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "game:\n  id: g\n  states: [menu]\n  policy:\n    battle: {kind: finish}\n",
+    )
+    with pytest.raises(ConfigError, match="отсутствуют в game.states"):
+        load_config(path, environ={})

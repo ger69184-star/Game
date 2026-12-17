@@ -9,10 +9,10 @@
 
 | Модуль | Отвечает за | Интерфейсы (M0) | Реализация приходит |
 |---|---|---|---|
-| `perception` | захват экрана, OCR, детекция UI, классификатор состояний | `ScreenCapturer`, `OcrEngine`, `ElementDetector`, `StateClassifier` | M1 |
-| `control` | ввод через ADB, джиттер, детектор наград | `InputDriver`, `Jitter`, `RewardDetector` | M2 |
-| `planner` | FSM-исполнитель + RAG/LLM-планировщик | `OfferExecutor`, `Planner`, `GuideRetriever` | M2 (FSM), M3 (RAG) |
-| `learning` | траектории, self-critique, индекс опыта | `TrajectoryStore`, `SelfCritic`, `ExperienceIndex` | M2, M3, M4 |
+| `perception` | захват экрана, OCR, детекция UI, классификатор состояний | `ScreenCapturer`, `OcrEngine`, `ElementDetector`, `StateClassifier` | ✅ M1 (валидация на эмуляторе pending) |
+| `control` | ввод через ADB, джиттер, детектор наград, recovery | `InputDriver`, `Jitter`, `RewardDetector`, `Recovery` | ✅ M2 |
+| `planner` | FSM-исполнитель + RAG/LLM-планировщик | `OfferExecutor`, `Planner`, `GuideRetriever` | ✅ FSM (M2); RAG — M3 |
+| `learning` | траектории, self-critique, индекс опыта | `TrajectoryStore`, `SelfCritic`, `ExperienceIndex` | ✅ `JsonlTrajectoryStore` (M2); M3/M4 — далее |
 
 ## Поток данных
 
@@ -52,11 +52,14 @@
 
 ## Точки расширения M1–M4
 
-- **M1**: `AdbClient` (subprocess), `ScreenCapturer` (screencap/minicap),
-  `OcrEngine` (PaddleOCR → Tesseract), `ElementDetector` (шаблоны OpenCV),
-  обучаемый `StateClassifier` (≥5 состояний из `game.states`).
-- **M2**: `InputDriver` + `Jitter`, `RewardDetector`, `OfferExecutor` (FSM),
-  `TrajectoryStore` (JSONL), recovery-логика (перезапуск, таймауты).
+- **M1 ✅**: `SubprocessAdbClient` (subprocess), `AdbScreenCapturer`
+  (screencap), `PaddleOcrEngine` → `TesseractOcrEngine` (фолбэк),
+  `TemplateElementDetector` (шаблоны OpenCV), `RuleStateClassifier` +
+  `SklearnStateClassifier` (≥5 состояний из `game.states`).
+- **M2 ✅**: `AdbInputDriver` + `HumanizedInputDriver`/`GaussianJitter`,
+  `OcrRewardDetector`, `FsmOfferExecutor` (политика из `game.policy`),
+  `JsonlTrajectoryStore` (JSONL), `DeviceRecovery` (переподключение +
+  перезапуск через `emulator.restart_command`, таймауты везде).
 - **M3**: скрапер гайдов → векторная БД, `GuideRetriever`, `Planner` (LLM),
   `SelfCritic` → `docs/reports/`.
 - **M4**: `ExperienceIndex`, imitation learning, дообучение классификатора,

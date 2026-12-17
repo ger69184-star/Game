@@ -36,6 +36,20 @@ logging:
   directory: logs
   json_logs: true          # JSON-строки в logs/gameagent.log
 
+control:                   # человекоподобный ввод (M2)
+  tap_jitter_px: 6.0       # σ гауссова смещения тапа, пикс
+  delay_jitter_ratio: 0.25 # разброс пауз ±25%
+  post_tap_delay_s: 0.3    # пауза после каждого действия
+  command_timeout_s: 30.0
+  swipe_duration_ms: 300
+
+emulator:                  # recovery после падений (M2)
+  # Команда перезапуска эмулятора на ПК (список аргументов).
+  # TODO(unknown): реальная команда запуска BlueStacks 5.
+  restart_command: null
+  restart_timeout_s: 60.0
+  ready_timeout_s: 60.0    # сколько ждать устройство после перезапуска
+
 # game:
 #   id: <game-id>                    # идентификатор игры, ключ configs/<game>.yaml
 #   package: <android.package.name>  # пакет для запуска на эмуляторе
@@ -47,3 +61,10 @@ logging:
 #     shop: [shop, store, buy]
 #     ad: [watch video, rewarded, double]
 #     level_complete: [victory, level complete, stage cleared]
+#   policy:                          # FSM (M2): состояние → детерминированное действие
+#     menu: {kind: tap_element, target: play_btn}     # имя шаблона configs/<game>/templates/
+#     battle: {kind: tap_point, point: [540, 1800]}   # координаты только из конфига
+#     shop: {kind: swipe, point: [900, 1400], end_point: [180, 1400]}
+#     ad: {kind: wait, duration_s: 30}                # ждём закрытия рекламы
+#     level_complete: {kind: finish}                  # оффер засчитан
+#   reward_keywords: [reward granted, rewarded, congratulations]  # детектор награды
