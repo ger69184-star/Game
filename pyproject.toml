@@ -18,6 +18,17 @@ dependencies = [
     "pytesseract==0.3.13",
     "paddlepaddle==3.3.1",
     "paddleocr==3.8.0",
+    # --- V2.1: обучение, датасеты, property-based тесты, запись человеческого лога ---
+    "torch==2.16.0",
+    "onnxruntime==1.32.0",
+    "onnx==1.23.2",
+    "pyarrow==26.0.1",
+    "hypothesis==6.177.1",
+    # pynput — для scripts/record_human.py; на Linux его dep evdev требует
+    # заголовков Python (python3-dev), поэтому маркер только на Windows.
+    # TODO(unknown): проверить запись на Linux — нужен `uv sync` с python3-dev.
+    "pynput==1.8.2; sys_platform == 'win32'",
+    "sqlite-vec==0.1.9",
 ]
 
 [dependency-groups]
@@ -57,7 +68,24 @@ strict = true
 
 # Пакеты без py.typed — импорты проверяем, но типы им принимаем как Any.
 [[tool.mypy.overrides]]
-module = ["sklearn", "sklearn.*", "paddleocr", "paddleocr.*", "pytesseract", "joblib", "PIL", "PIL.*"]
+module = [
+    "sklearn",
+    "sklearn.*",
+    "paddleocr",
+    "paddleocr.*",
+    "pytesseract",
+    "joblib",
+    "PIL",
+    "PIL.*",
+    "onnxruntime",
+    "onnxruntime.*",
+    "pyarrow",
+    "pyarrow.*",
+    "sqlite_vec",
+    "scipy",
+    "scipy.*",
+    "pynput",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

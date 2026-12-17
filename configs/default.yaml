@@ -68,3 +68,24 @@ emulator:                  # recovery после падений (M2)
 #     ad: {kind: wait, duration_s: 30}                # ждём закрытия рекламы
 #     level_complete: {kind: finish}                  # оффер засчитан
 #   reward_keywords: [reward granted, rewarded, congratulations]  # детектор награды
+
+# --- V2.1: награды и imitation learning ------------------------------------
+reward:
+  progress: 1.0
+  timeout: -1.0
+  neutral: 0.0
+  speed_bonus: 0.5
+  speed_bonus_threshold_s: 120
+  # Состояния, считающиеся прогрессом по офферу (дополняется в configs/<game>.yaml).
+  progress_states: []
+
+bc:
+  embedding_dim: 64
+  hidden_dim: 128
+  epochs: 30
+  lr: 0.001
+  batch_size: 32
+  val_split: 0.2
+  seed: 42
+  top_k: [1, 3]
+  onnx_opset: 17

@@ -10,17 +10,23 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
+from gameagent.build import get_build_hash
+from gameagent.config import RewardConfig
 from gameagent.control.input import execute_action
 from gameagent.device import AdbError
+from gameagent.learning.reward import trajectory_total_reward, with_rewards
 from gameagent.logging_setup import get_logger
 from gameagent.models import (
+    SCHEMA_VERSION,
     Action,
     OfferResult,
     ScreenState,
     StepRecord,
     Trajectory,
 )
+from gameagent.models import policy_version as policy_version_of
 from gameagent.perception.interfaces import (
     ElementDetector,
     OcrEngine,
@@ -51,6 +57,7 @@ class FsmOfferExecutor:
         game_id: str = "unknown",
         offer_id: str | None = None,
         swipe_duration_ms: int = 300,
+        reward_config: RewardConfig | None = None,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         now: Callable[[], float] = time.time,
@@ -67,6 +74,7 @@ class FsmOfferExecutor:
         self._game_id = game_id
         self._offer_id = offer_id or f"offer-{int(now())}"
         self._swipe_duration_ms = swipe_duration_ms
+        self._reward_config = reward_config or RewardConfig()
         self._sleep = sleep
         self._monotonic = monotonic
         self._now = now
@@ -166,13 +174,37 @@ class FsmOfferExecutor:
                 self._sleep(0.5)
         finally:
             success = reason in {"reward_detected", "policy_finish"}
-            trajectory = Trajectory(
+            # V2.1: обогащение траектории (награды, ids сессии/сборки/политики).
+            session_id = uuid4().hex[:16]
+            build = get_build_hash()
+            policy_id = policy_version_of(self._policy)
+            enriched = with_rewards(
+                tuple(steps),
+                self._reward_config,
+                session_id=session_id,
+                build_hash=build,
+                policy_version=policy_id,
+            )
+            base = Trajectory(
                 game_id=self._game_id,
                 offer_id=self._offer_id,
-                steps=tuple(steps),
+                steps=enriched,
                 started_at=started_at,
                 finished_at=self._now(),
                 success=success,
+            )
+            trajectory = Trajectory(
+                game_id=base.game_id,
+                offer_id=base.offer_id,
+                steps=base.steps,
+                started_at=base.started_at,
+                finished_at=base.finished_at,
+                success=base.success,
+                schema_version=SCHEMA_VERSION,
+                session_id=session_id,
+                build_hash=build,
+                policy_version=policy_id,
+                total_reward=trajectory_total_reward(base, self._reward_config),
             )
             if self._store is not None:
                 try:
