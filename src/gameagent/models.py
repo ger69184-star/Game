@@ -73,6 +73,7 @@ class Action:
     kind: ActionKind
     target: str | None = None  # имя UI-элемента или ключ из конфига игры
     point: tuple[int, int] | None = None  # только из конфига/детектора, не из кода
+    end_point: tuple[int, int] | None = None  # SWIPE: конец движения
     text: str | None = None
     duration_s: float | None = None
 

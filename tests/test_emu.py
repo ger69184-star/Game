@@ -63,3 +63,18 @@ def test_real_ocr_on_emulator_frame(tmp_path: Path) -> None:
         status_keywords=cfg.ocr.status_keywords,
     )
     assert len(parsed.tokens) == len(tokens)
+
+
+def test_input_driver_tap_smoke() -> None:
+    """Смоук ввода: тап в угол экрана (2, 2) — не должен ронять ADB."""
+    from gameagent.control.input import AdbInputDriver, HumanizedInputDriver
+    from gameagent.control.jitter import NullJitter
+
+    client = _connected_client()
+    driver = HumanizedInputDriver(
+        AdbInputDriver(client),
+        NullJitter(),
+        sleep=lambda _s: None,
+    )
+    driver.tap(2, 2)
+    assert client.is_connected()

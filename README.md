@@ -7,9 +7,9 @@ Android-эмуляторе: запускает игру, «видит» экра
 агент учится застревать реже. Планирование верхнего уровня опирается на гайды
 из интернета (RAG), исполнение — на детерминированные скрипты и FSM.
 
-> Статус: **M0 — каркас** ✅. **M1 — восприятие**: код и тесты готовы,
-> валидация на эмуляторе (классификатор ≥5 состояний на реальной игре) —
-> ждёт BlueStacks + установленной игры.
+> Статус: **M0 — каркас** ✅. **M1 — восприятие** и **M2 — FSM-агент**:
+> код и тесты готовы, валидация на эмуляторе (классификатор ≥5 состояний,
+> прогон оффера до `completed`) — ждёт BlueStacks + установленной игры.
 
 ## Схема проекта
 
@@ -73,14 +73,15 @@ docs/                    # architecture.md, отчёты вех (M3+)
 logs/                    # gameagent.log (JSON), frames/, trajectories/ (не в git)
 scripts/dev_check.sh     # локальный прогон CI-проверок
 src/gameagent/
-├── config.py            # YAML + GAMEAGENT_* env, валидация (ConfigError)
+├── config.py            # YAML + GAMEAGENT_* env + base-merge, валидация (ConfigError)
 ├── logging_setup.py     # structlog → logs/gameagent.log
 ├── models.py            # общие DTO (Frame, ScreenState, Action, Trajectory, …)
-├── device.py            # Protocol AdbClient (реализация — M1)
-├── perception/          # M1: захват, OCR, детекция, классификатор
-├── control/             # M2: ввод, джиттер, детектор наград
-├── planner/             # M2: FSM; M3: RAG/LLM-планировщик
-└── learning/            # M2: JSONL-траектории; M3: critique; M4: опыт
+├── device.py            # AdbClient + SubprocessAdbClient (все вызовы с таймаутами)
+├── offer_runner.py      # сборка агента + CLI `gameagent run-offer`
+├── perception/          # M1: захват, OCR (Paddle→Tesseract), детекция, классификаторы
+├── control/             # M2: AdbInputDriver, джиттер, детектор награды, recovery
+├── planner/             # M2: FsmOfferExecutor; M3: RAG/LLM-планировщик
+└── learning/            # M2: JsonlTrajectoryStore; M3: critique; M4: опыт
 tests/                   # юнит-тесты без эмулятора; @pytest.mark.emu — интеграционные
 .github/workflows/ci.yml # ruff check, ruff format --check, mypy, pytest
 ```
@@ -95,6 +96,9 @@ uv run pytest -m emu            # интеграционные (нужен за�
 
 # Разведка кадра с эмулятора (M1): снимок PNG + распознанные поля в JSON
 uv run python -m gameagent.perception.capture --dump [--config configs/<game>.yaml]
+
+# Прогон оффера FSM-агентом (M2): configs/<game>.yaml + лог в logs/trajectories/
+uv run python -m gameagent run-offer --game <id> [--max-steps 200] [--step-timeout 60]
 ```
 
 ## Конфигурация
@@ -138,7 +142,7 @@ uv run python -m gameagent.perception.capture --dump [--config configs/<game>.ya
 |---|---|---|---|
 | **M0** | Каркас: 4 модуля с `Protocol`, конфиг-загрузчик, логгер, скелет-тесты, CI | репо собирается, CI зелёный | ✅ **готово** |
 | **M1** | Восприятие: захват ADB, OCR (Paddle→Tesseract), детекция шаблонами, классификатор ≥5 состояний, CLI `--dump` | классификатор стабильно различает 5+ состояний на конкретной игре | 🛠 код+тесты готовы, нужен прогон на эмуляторе |
-| **M2** | FSM-агент: control (tap/swipe + джиттер), детектор награды, `run-offer`, JSONL-траектории, recovery | один оффер проходится до `completed` под наблюдением | ⬜ не начат |
+| **M2** | FSM-агент: control (tap/swipe + джиттер), детектор награды, `run-offer`, JSONL-траектории, recovery | один оффер проходится до `completed` под наблюдением | 🛠 код+тесты готовы, нужен прогон на эмуляторе |
 | **M3** | Планировщик: скрапер гайдов → векторная БД, RAG+LLM, вызов из FSM на неизвестном экране, self-critique | LLM/RAG реально помогает на новом экране | ⬜ не начат |
 | **M4** | Обучение: индекс траекторий, imitation learning, дообучение, success rate «до/после» | агент показывает улучшение на повторных сессиях | ⬜ не начат |
 

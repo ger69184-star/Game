@@ -21,6 +21,8 @@ from typing import Any, Literal, get_args, get_origin
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from gameagent.models import Action, ActionKind
+
 ENV_PREFIX = "GAMEAGENT_"
 DEFAULT_CONFIG_PATH = Path("configs/default.yaml")
 
@@ -98,6 +100,67 @@ class LoggingConfig(BaseModel):
     json_logs: bool = True
 
 
+class ControlConfig(BaseModel):
+    """Параметры человекоподобного ввода (M2: джиттер и задержки)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tap_jitter_px: float = Field(default=6.0, ge=0)  # σ гауссова смещения тапа
+    delay_jitter_ratio: float = Field(default=0.25, ge=0, lt=1)  # пауза ± ratio
+    post_tap_delay_s: float = Field(default=0.3, ge=0)
+    command_timeout_s: float = Field(default=30.0, gt=0)
+    swipe_duration_ms: int = Field(default=300, gt=0)
+
+
+class EmulatorConfig(BaseModel):
+    """Перезапуск эмулятора при падениях (M2: recovery)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Команда запуска эмулятора на ПК, аргументы — список.
+    # TODO(unknown): реальная команда запуска/перезапуска BlueStacks 5.
+    restart_command: tuple[str, ...] | None = None
+    restart_timeout_s: float = Field(default=60.0, gt=0)
+    ready_timeout_s: float = Field(default=60.0, gt=0)
+
+
+class ActionSpec(BaseModel):
+    """Действие из game.policy (YAML) → models.Action через to_action()."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: ActionKind
+    target: str | None = None  # TAP_ELEMENT: имя элемента из детектора
+    point: tuple[int, int] | None = None
+    end_point: tuple[int, int] | None = None  # SWIPE: конец движения
+    text: str | None = None  # TYPE_TEXT
+    duration_s: float | None = Field(default=None, gt=0)  # WAIT
+
+    @model_validator(mode="after")
+    def _check_kind_requirements(self) -> ActionSpec:
+        if self.kind is ActionKind.TAP_ELEMENT and not self.target:
+            raise ValueError("TAP_ELEMENT требует target")
+        if self.kind is ActionKind.TAP_POINT and self.point is None:
+            raise ValueError("TAP_POINT требует point")
+        if self.kind is ActionKind.SWIPE and (self.point is None or self.end_point is None):
+            raise ValueError("SWIPE требует point и end_point")
+        if self.kind is ActionKind.TYPE_TEXT and not self.text:
+            raise ValueError("TYPE_TEXT требует text")
+        if self.kind is ActionKind.WAIT and self.duration_s is None:
+            raise ValueError("WAIT требует duration_s")
+        return self
+
+    def to_action(self) -> Action:
+        return Action(
+            kind=self.kind,
+            target=self.target,
+            point=self.point,
+            end_point=self.end_point,
+            text=self.text,
+            duration_s=self.duration_s,
+        )
+
+
 class GameConfig(BaseModel):
     """Целевая игра; заполняется в configs/<game>.yaml, начиная с M1."""
 
@@ -110,6 +173,14 @@ class GameConfig(BaseModel):
     # Ключевые слова OCR для rule-based классификатора состояний (M1):
     # состояние → слова, наличие которых в тексте кадра на него указывает.
     state_keywords: dict[str, tuple[str, ...]] = {}
+    # Детерминированная политика FSM (M2): состояние → действие.
+    policy: dict[str, ActionSpec] = {}
+    # Фразы, по которым детектор награды считает оффер завершённым (M2).
+    reward_keywords: tuple[str, ...] = (
+        "reward granted",
+        "rewarded",
+        "congratulations",
+    )
 
     @model_validator(mode="after")
     def _check_states(self) -> GameConfig:
@@ -117,9 +188,10 @@ class GameConfig(BaseModel):
             raise ValueError("game.states не должен содержать пустых строк")
         if len(set(self.states)) != len(self.states):
             raise ValueError("game.states не должен содержать дубликатов")
-        unknown = [key for key in self.state_keywords if key not in self.states]
-        if unknown:
-            raise ValueError(f"game.state_keywords: состояния {unknown} отсутствуют в game.states")
+        for source in (self.state_keywords, self.policy):
+            unknown = [key for key in source if key not in self.states]
+            if unknown:
+                raise ValueError(f"game: состояния {unknown} отсутствуют в game.states")
         return self
 
 
@@ -131,6 +203,8 @@ class AppConfig(BaseModel):
     ocr: OcrConfig = Field(default_factory=OcrConfig)
     llm: LlmConfig = Field(default_factory=LlmConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)
+    control: ControlConfig = Field(default_factory=ControlConfig)
+    emulator: EmulatorConfig = Field(default_factory=EmulatorConfig)
     game: GameConfig | None = None
 
 
@@ -183,21 +257,19 @@ def _apply_env(raw: dict[str, Any], environ: Mapping[str, str]) -> dict[str, Any
     return raw
 
 
-def load_config(
-    path: Path | str = DEFAULT_CONFIG_PATH,
-    *,
-    environ: Mapping[str, str] | None = None,
-) -> AppConfig:
-    """Загрузить и провалидировать конфигурацию.
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Слить override поверх base: словари — рекурсивно, остальное — замена."""
+    merged = dict(base)
+    for key, value in override.items():
+        existing = merged.get(key)
+        if isinstance(existing, dict) and isinstance(value, dict):
+            merged[key] = _deep_merge(existing, value)
+        else:
+            merged[key] = value
+    return merged
 
-    Args:
-        path: YAML-файл (по умолчанию configs/default.yaml).
-        environ: env-переменные для переопределений; None — os.environ.
 
-    Raises:
-        ConfigError: файл отсутствует, YAML неверен, валидация не прошла.
-    """
-    path = Path(path)
+def _load_yaml_dict(path: Path) -> dict[str, Any]:
     if not path.is_file():
         raise ConfigError(f"Файл конфигурации не найден: {path}")
     try:
@@ -206,10 +278,34 @@ def load_config(
         raise ConfigError(f"Некорректный YAML в {path}: {exc}") from exc
     if not isinstance(raw, dict):
         raise ConfigError(f"Ожидался YAML-словарь в {path}, получен {type(raw).__name__}")
+    return raw
+
+
+def load_config(
+    path: Path | str = DEFAULT_CONFIG_PATH,
+    *,
+    base: Path | str | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> AppConfig:
+    """Загрузить и провалидировать конфигурацию.
+
+    Args:
+        path: YAML-файл (по умолчанию configs/default.yaml).
+        base: базовый YAML, поверх которого накладывается path
+            (например, default.yaml + configs/<game>.yaml с переопределениями).
+        environ: env-переменные для переопределений; None — os.environ.
+
+    Raises:
+        ConfigError: файл отсутствует, YAML неверен, валидация не прошла.
+    """
+    merged_raw: dict[str, Any] = {}
+    if base is not None:
+        merged_raw = _load_yaml_dict(Path(base))
+    merged_raw = _deep_merge(merged_raw, _load_yaml_dict(Path(path)))
 
     env = os.environ if environ is None else environ
-    merged = _apply_env(dict(raw), env)
+    with_env = _apply_env(merged_raw, env)
     try:
-        return AppConfig.model_validate(merged)
+        return AppConfig.model_validate(with_env)
     except ValidationError as exc:
         raise ConfigError(f"Конфигурация {path} невалидна:\n{exc}") from exc

@@ -13,8 +13,18 @@ from gameagent.models import RewardEvent
 __all__ = [
     "InputDriver",
     "Jitter",
+    "Recovery",
     "RewardDetector",
 ]
+
+
+@runtime_checkable
+class Recovery(Protocol):
+    """Возвращает устройство в рабочее состояние; никогда не бросает исключений."""
+
+    def recover(self, reason: str) -> bool:
+        """True — устройство снова доступно, False — сдались."""
+        ...
 
 
 @runtime_checkable
