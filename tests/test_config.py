@@ -175,6 +175,56 @@ def test_full_game_config_valid(tmp_path: Path) -> None:
     assert len(cfg.game.states) == 5
 
 
+def test_state_keywords_must_reference_known_states(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "game:\n"
+        "  id: g1\n"
+        "  states: [menu, battle]\n"
+        "  state_keywords:\n"
+        "    menu: [play]\n"
+        "    inventory: [bag]\n",  # нет в states — ошибка
+    )
+    with pytest.raises(ConfigError, match="inventory"):
+        load_config(path, environ={})
+
+
+def test_state_keywords_valid(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path,
+        "game:\n"
+        "  id: g1\n"
+        "  states: [menu, battle]\n"
+        "  state_keywords:\n"
+        "    menu: [play, home]\n"
+        "    battle: [attack]\n",
+    )
+    cfg = load_config(path, environ={})
+    assert cfg.game is not None
+    assert cfg.game.state_keywords["battle"] == ("attack",)
+
+
+def test_ocr_keywords_defaults_and_override(tmp_path: Path) -> None:
+    base = load_config(DEFAULT_CONFIG_PATH, environ={})
+    assert "reward granted" in base.ocr.status_keywords
+    assert "play" in base.ocr.button_keywords
+
+    path = _write(tmp_path, "ocr:\n  status_keywords: [level cleared]\n")
+    cfg = load_config(path, environ={})
+    assert cfg.ocr.status_keywords == ("level cleared",)
+
+
+def test_adb_address_field(tmp_path: Path) -> None:
+    base = load_config(DEFAULT_CONFIG_PATH, environ={})
+    assert base.adb.address is None
+
+    cfg = load_config(
+        DEFAULT_CONFIG_PATH,
+        environ={"GAMEAGENT_ADB_ADDRESS": "127.0.0.1:5555"},
+    )
+    assert cfg.adb.address == "127.0.0.1:5555"
+
+
 def test_appconfig_is_the_public_type() -> None:
     cfg = load_config(DEFAULT_CONFIG_PATH, environ={})
     assert isinstance(cfg, AppConfig)

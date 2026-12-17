@@ -6,9 +6,18 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
+    # --- M0: конфиг и логи ---
     "pydantic==2.14.4",
-    "pyyaml==6.0.5",
+    "pyyaml==6.0.2",  # верхнюю границу держит paddlex (paddleocr): pyyaml==6.0.2
     "structlog==26.1.0",
+    # --- M1: восприятие (захват, OCR, детекция, классификатор) ---
+    "numpy==2.3.5",  # верхнюю границу держит paddlex: numpy>=1.24,<2.4
+    "opencv-python-headless==4.10.0.84",
+    "scikit-learn==1.9.1",
+    "joblib==1.6.0",
+    "pytesseract==0.3.13",
+    "paddlepaddle==3.3.1",
+    "paddleocr==3.8.0",
 ]
 
 [dependency-groups]
@@ -23,6 +32,15 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.uv]
+# paddlex[ocr-core] (paddleocr) требует GUI-сборку opencv-contrib-python,
+# которая тянет libGL.so.1 и недоступна в headless-средах (CI, серверы).
+# Headless-сборка opencv-python-headless закрывает модуль cv2 полностью;
+# маркер никогда не истинен — пакет исключается из установки.
+override-dependencies = [
+    "opencv-contrib-python==4.10.0.84 ; python_version < '3.0'",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/gameagent"]
 
@@ -36,6 +54,11 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
+
+# Пакеты без py.typed — импорты проверяем, но типы им принимаем как Any.
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*", "paddleocr", "paddleocr.*", "pytesseract", "joblib", "PIL", "PIL.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
