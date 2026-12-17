@@ -7,6 +7,7 @@
 adb:
   executable: adb          # путь к бинарнику adb (или просто "adb" из PATH)
   serial: null             # например "emulator-5554"; null — если устройство одно
+  address: null            # например "127.0.0.1:5555"; TODO(unknown): порт BlueStacks
   connect_timeout_s: 10.0
   command_timeout_s: 30.0
 
@@ -16,9 +17,13 @@ capture:
   output_dir: logs/frames  # куда сохраняются дампы кадров (--dump)
 
 ocr:
-  engine: paddle           # paddle (основной) | tesseract (фолбэк) — M1
+  engine: paddle           # paddle (основной) | tesseract (фолбэк)
   languages: [en]
   min_confidence: 0.5      # токены ниже порога отбрасываются парсером
+  # Правила парсинга в numbers/buttons/statuses (переопределяются в configs/<game>.yaml)
+  button_keywords: [play, claim, continue, next, start, collect, watch, ok]
+  status_keywords:
+    [reward granted, completed, victory, level complete, level up, defeat, failed]
 
 llm:                       # используется планировщиком в M3; ключ — только через env
   base_url: https://api.openai.com/v1
@@ -36,3 +41,9 @@ logging:
 #   package: <android.package.name>  # пакет для запуска на эмуляторе
 #   offer_goal: "Дойти до статуса completed"
 #   states: [menu, battle, shop, ad, level_complete]   # минимум 5 состояний — M1
+#   state_keywords:                  # ключевые слова OCR для rule-классификатора
+#     menu: [play, home, lobby]
+#     battle: [battle, fight, attack]
+#     shop: [shop, store, buy]
+#     ad: [watch video, rewarded, double]
+#     level_complete: [victory, level complete, stage cleared]

@@ -111,6 +111,9 @@ class FakeSelfCritic:
 
 
 class FakeAdbClient:
+    def connect(self) -> None:
+        return None
+
     def is_connected(self) -> bool:
         return True
 

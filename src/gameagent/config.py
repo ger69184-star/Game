@@ -34,6 +34,10 @@ class AdbConfig(BaseModel):
 
     executable: str = "adb"
     serial: str | None = None
+    # Адрес подключения эмулятора, например "127.0.0.1:5555" (BlueStacks:
+    # включить Android Debug Bridge в настройках).
+    # TODO(unknown): точный адрес/порт ADB BlueStacks — проверить на машине.
+    address: str | None = None
     connect_timeout_s: float = Field(default=10.0, gt=0)
     command_timeout_s: float = Field(default=30.0, gt=0)
 
@@ -52,6 +56,27 @@ class OcrConfig(BaseModel):
     engine: Literal["paddle", "tesseract"] = "paddle"
     languages: tuple[str, ...] = ("en",)
     min_confidence: float = Field(default=0.5, ge=0, le=1)
+    # Правила парсинга OCR-текста в числа/кнопки/статусы.
+    # Переопределяются в configs/<game>.yaml под конкретную игру.
+    button_keywords: tuple[str, ...] = (
+        "play",
+        "claim",
+        "continue",
+        "next",
+        "start",
+        "collect",
+        "watch",
+        "ok",
+    )
+    status_keywords: tuple[str, ...] = (
+        "reward granted",
+        "completed",
+        "victory",
+        "level complete",
+        "level up",
+        "defeat",
+        "failed",
+    )
 
 
 class LlmConfig(BaseModel):
@@ -82,6 +107,9 @@ class GameConfig(BaseModel):
     package: str | None = None
     offer_goal: str = ""
     states: tuple[str, ...] = ()
+    # Ключевые слова OCR для rule-based классификатора состояний (M1):
+    # состояние → слова, наличие которых в тексте кадра на него указывает.
+    state_keywords: dict[str, tuple[str, ...]] = {}
 
     @model_validator(mode="after")
     def _check_states(self) -> GameConfig:
@@ -89,6 +117,9 @@ class GameConfig(BaseModel):
             raise ValueError("game.states не должен содержать пустых строк")
         if len(set(self.states)) != len(self.states):
             raise ValueError("game.states не должен содержать дубликатов")
+        unknown = [key for key in self.state_keywords if key not in self.states]
+        if unknown:
+            raise ValueError(f"game.state_keywords: состояния {unknown} отсутствуют в game.states")
         return self
 
 
