@@ -89,3 +89,13 @@ bc:
   seed: 42
   top_k: [1, 3]
   onnx_opset: 17
+
+# --- V2.2: канонические состояния и универсальная политика -------------------
+transfer:
+  enabled: true
+  # Координаты центров кнопок задаются ТОЛЬКО в configs/<game>.yaml:
+  #   reward_button_center: [540, 1700]   # центр кнопки награды
+  #   ad_close_center: [1020, 120]        # крестик закрытия AD (справа сверху)
+  reward_button_center: null
+  ad_close_center: null
+  # state_mapping_path: null  # default: data/registry/state_mapping/<game_id>.yaml

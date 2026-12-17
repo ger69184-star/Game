@@ -209,6 +209,23 @@ class RewardConfig(BaseModel):
     progress_states: tuple[str, ...] = ()
 
 
+class TransferConfig(BaseModel):
+    """Канонические состояния и универсальная политика (V2.2).
+
+    Координаты кнопок живут ТОЛЬКО в configs/<game>.yaml — в коде их нет.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = True
+    # Центр кнопки награды и крестик закрытия AD — в пикселях экрана игры.
+    reward_button_center: tuple[int, int] | None = None
+    ad_close_center: tuple[int, int] | None = None
+    # Путь к маппингу сырых состояний → канонические; по умолчанию
+    # data/registry/state_mapping/<game_id>.yaml (см. planner/transfer.py).
+    state_mapping_path: Path | None = None
+
+
 class BcConfig(BaseModel):
     """Гиперпараметры imitation learning (V2.1, learning/bc.py)."""
 
@@ -237,6 +254,7 @@ class AppConfig(BaseModel):
     emulator: EmulatorConfig = Field(default_factory=EmulatorConfig)
     reward: RewardConfig = Field(default_factory=RewardConfig)
     bc: BcConfig = Field(default_factory=BcConfig)
+    transfer: TransferConfig = Field(default_factory=TransferConfig)
     game: GameConfig | None = None
 
 

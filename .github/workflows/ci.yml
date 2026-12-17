@@ -30,4 +30,26 @@ jobs:
         run: uv run mypy src tests
 
       - name: pytest (без эмулятора)
-        run: uv run pytest -m "not emu"
+        run: |
+          set +e
+          rm -f pytest.xml
+          uv run pytest -m "not emu" -q --junitxml=pytest.xml
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            # Падения уходят в annotations PR/чека (читаемы через API).
+            python3 - <<'EOF'
+          import xml.etree.ElementTree as ET
+          try:
+              tree = ET.parse("pytest.xml")
+          except (ET.ParseError, FileNotFoundError) as exc:
+              print(f"::error title=pytest::не удалось разобрать pytest.xml: {exc}")
+              raise SystemExit
+          for case in tree.getroot().iter("testcase"):
+              for node in list(case):
+                  if node.tag in ("failure", "error"):
+                      message = (node.get("message") or node.text or "")[:400]
+                      title = f"{case.get('classname')}.{case.get('name')}"
+                      print(f"::error title={title}::{message}")
+          EOF
+          fi
+          exit $code

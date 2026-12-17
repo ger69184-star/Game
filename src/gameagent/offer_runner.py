@@ -36,6 +36,7 @@ from gameagent.perception.detection import DetectionError, TemplateElementDetect
 from gameagent.perception.interfaces import ElementDetector, OcrEngine, StateClassifier
 from gameagent.perception.ocr import OcrError, create_ocr_engine
 from gameagent.planner.fsm import FsmOfferExecutor
+from gameagent.planner.transfer import StateMapping, TransferPolicy
 
 MODELS_DIR = Path("models")
 
@@ -127,8 +128,20 @@ def build_executor(
         game_id=game.id,
         swipe_duration_ms=cfg.control.swipe_duration_ms,
         reward_config=cfg.reward,
+        transfer=_build_transfer(cfg),
         sleep=sleep_fn,
     )
+
+
+def _build_transfer(cfg: AppConfig) -> TransferPolicy | None:
+    """V2.2: универсальная политика + маппинг состояний игры (если есть)."""
+    if not cfg.transfer.enabled or cfg.game is None:
+        return None
+    mapping_path = cfg.transfer.state_mapping_path or StateMapping.default_path(cfg.game.id)
+    mapping = None
+    if mapping_path.is_file():
+        mapping = StateMapping.load(mapping_path)
+    return TransferPolicy(cfg.transfer, mapping)
 
 
 def run_offer(

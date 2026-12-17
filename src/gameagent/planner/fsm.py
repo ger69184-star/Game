@@ -37,6 +37,7 @@ from gameagent.perception.interfaces import (
 if TYPE_CHECKING:
     from gameagent.control.interfaces import InputDriver, Recovery, RewardDetector
     from gameagent.learning.interfaces import TrajectoryStore
+    from gameagent.planner.transfer import TransferPolicy
 
 
 class FsmOfferExecutor:
@@ -58,6 +59,7 @@ class FsmOfferExecutor:
         offer_id: str | None = None,
         swipe_duration_ms: int = 300,
         reward_config: RewardConfig | None = None,
+        transfer: TransferPolicy | None = None,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
         now: Callable[[], float] = time.time,
@@ -75,6 +77,7 @@ class FsmOfferExecutor:
         self._offer_id = offer_id or f"offer-{int(now())}"
         self._swipe_duration_ms = swipe_duration_ms
         self._reward_config = reward_config or RewardConfig()
+        self._transfer = transfer
         self._sleep = sleep
         self._monotonic = monotonic
         self._now = now
@@ -122,7 +125,15 @@ class FsmOfferExecutor:
                         reason = "reward_detected"
                         break
 
-                    action = self._policy.get(state.name)
+                    # V2.2: универсальная политика (REWARD/AD) имеет приоритет
+                    # над игровой; остальные состояния — делегируются игре.
+                    action = (
+                        self._transfer.action_for_state(state.name)
+                        if self._transfer is not None
+                        else None
+                    )
+                    if action is None:
+                        action = self._policy.get(state.name)
                     if action is None:
                         reason = f"no_policy_for_state:{state.name}"
                         self._log.warning("no_policy", step=step, state=state.name)
@@ -152,6 +163,11 @@ class FsmOfferExecutor:
                         extra={
                             "confidence": f"{state.confidence:.2f}",
                             "step": str(step),
+                            **(
+                                {"canonical": canonical}
+                                if (canonical := self._canonical(state.name)) is not None
+                                else {}
+                            ),
                         },
                     )
                     steps.append(record)
@@ -218,6 +234,12 @@ class FsmOfferExecutor:
             final_state=final_state,
             reason=reason,
         )
+
+    def _canonical(self, raw_state: str) -> str | None:
+        """Каноническое состояние через маппинг transfer (или None)."""
+        if self._transfer is None or self._transfer.mapping is None:
+            return None
+        return self._transfer.mapping.canonical(raw_state).value
 
     def _execute(self, action: Action) -> str:
         """Выполнить действие; AdbError → исход adb_error:* (без падения)."""
