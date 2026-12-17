@@ -42,3 +42,6 @@ configs/*.local.yaml
 .vscode/
 *.swp
 .DS_Store
+
+# junitxml-артефакт CI
+pytest.xml
