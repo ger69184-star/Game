@@ -8,13 +8,14 @@ Android-эмуляторе: запускает игру, «видит» экра
 из интернета (RAG), исполнение — на детерминированные скрипты и FSM.
 
 > Статус: **M0 — каркас** ✅, **M1 — восприятие**, **M2 — FSM-агент**,
-> **V2.1 — данные/BC/награды** ✅, **V2.2 — transfer/RAG v2** ✅ и
-> **V2.3 — триаж/self-healing** ✅ (по коду): траектории v2, Dataset+parquet,
-> record_human, BC PyTorch→ONNX, награды, куррикулум, приоритетный буфер;
-> канонические состояния + универсальная политика, retrieval по похожим
-> траекториям, метрика «до/после»; валидация ввода, self-healing FSM,
-> `scripts/triage.py` + `scripts/repro/<id>.py`, hypothesis (CI 200),
-> шаблон бага, DoD-таблица `docs/metrics/v2_dod.md`.
+> **V2.1 — данные/BC/награды** ✅, **V2.2 — transfer/RAG v2** ✅,
+> **V2.3 — триаж/self-healing** ✅ и **V3 — humanizer** ✅ (по коду):
+> траектории v2, Dataset+parquet, BC PyTorch→ONNX, награды, куррикулум,
+> приоритетный буфер; канонические состояния + transfer, RAG v2;
+> валидация ввода, self-healing FSM, triage+репро, hypothesis (CI 200),
+> шаблон бага; humanizer-прокси (логнормальные задержки, промахи,
+> «передумал», усталость/ночь) + DoD-метрики KS/энтропия/n-граммы
+> (`docs/metrics/humanizer_dod.md`).
 > Валидация на эмуляторе (классификатор ≥5 состояний, прогон оффера до
 > `completed`) — ждёт BlueStacks + установленной игры.
 
@@ -79,6 +80,7 @@ Poetry делает то же, но медленнее и с лишним сло
 ```
 configs/                 # default.yaml + <game>.yaml (M1); секреты только в env
 data/registry/           # V2.2: state_mapping/<game>.yaml, индекс траекторий (в git — только маппинги)
+humanizer/               # V3: config.yaml — стартовые параметры (требуют калибровки)
 docs/                    # architecture.md, отчёты вех (M3+)
 logs/                    # gameagent.log (JSON), frames/, trajectories/ (не в git)
 scripts/dev_check.sh     # локальный прогон CI-проверок
@@ -91,6 +93,7 @@ src/gameagent/
 ├── offer_runner.py      # сборка агента + CLI `gameagent run-offer`
 ├── perception/          # M1: захват, OCR (Paddle→Tesseract), детекция, классификаторы
 ├── control/             # M2: AdbInputDriver, джиттер, детектор награды, recovery
+├── humanizer/           # V3: прокси «как человек» + метрики DoD (KS/энтропия/n-gram)
 ├── planner/             # M2: FsmOfferExecutor; V2.1: curriculum;
 │                        # V2.2: transfer (канон. состояния), rag (sqlite-vec)
 ├── learning/            # V2.1: dataset (parquet), reward, bc (PyTorch→ONNX),
@@ -100,7 +103,8 @@ scripts/
 ├── record_human.py      # V2.1: запись действий человека → logs/human/<date>.jsonl
 ├── metrics_report.py    # V2.1/V2.2: отчёт + --first-n (метрика «до/после»)
 ├── triage.py            # V2.3: классификация инцидентов лога + репро-заготовки
-└── repro/<id>.py        # V2.3: репро инцидента (фикс без него не принимается)
+├── repro/<id>.py        # V2.3: репро инцидента (фикс без него не принимается)
+└── calibrate_humanizer.py # V3: калибровка параметров + DoD-сравнение (--fit/--compare)
 tests/                   # юнит-тесты без эмулятора; @pytest.mark.emu — интеграционные
 .github/workflows/ci.yml # ruff check, ruff format --check, mypy, pytest
 ```
@@ -174,7 +178,7 @@ uv run python -m scripts.metrics_report [--archive] [--first-n 10]
 | **V2.2** | Канонические состояния + маппинг (`data/registry/state_mapping/`), transfer-политика (REWARD/AD), RAG v2 (sqlite-vec), метрика `--first-n` | success rate первых N сессий до/после | ✅ **по коду** (замер — на реальных сессиях) |
 | **V2.3** | `scripts/triage.py` + репро, hypothesis (CI 200 / nightly полный), валидация входа control, self-healing FSM (`max_stall_steps`), шаблон бага | DoD V2-таблица `docs/metrics/v2_dod.md` по 6 метрикам | ✅ **по коду**; заполнение таблицы — реальными прогонами |
 | **M3/RAG** | Планировщик: скрапер гайдов → векторная БД, RAG+LLM, вызов из FSM на неизвестном экране | LLM/RAG реально помогает на новом экране | ⬜ (входит в V2.2 RAG v2) |
-| **V3** | humanizer: прокси над control, логнормальные задержки, калибровка | KS-тест/энтропия/n-граммы сходятся с человеком | ⬜ не начат |
+| **V3** | humanizer: прокси над control, логнормальные задержки, `calibrate_humanizer` | KS/энтропия/n-граммы сходятся (`humanizer_dod.md`) | ✅ **по коду**; замер — реальным референсом |
 | **V4** | transport: протокол Transport, LocalADB/NetworkADB/Shizuku | замер шага ПК-эмулятор vs телефон | ⬜ не начат |
 
 ## Решения перед M1 (зафиксированы 2026-12-17)
