@@ -42,6 +42,7 @@ control:                   # человекоподобный ввод (M2)
   post_tap_delay_s: 0.3    # пауза после каждого действия
   command_timeout_s: 30.0
   swipe_duration_ms: 300
+  max_stall_steps: 5       # V2.3: серия застреваний до self-healing (0 — выкл.)
 
 emulator:                  # recovery после падений (M2)
   # Команда перезапуска эмулятора на ПК (список аргументов).

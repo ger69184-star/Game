@@ -340,3 +340,88 @@ def test_recovery_survives_adb_errors() -> None:
         monotonic=lambda: 1_000.0,
     )
     assert recovery.recover("broken") is False  # не бросает исключение
+
+
+# --- V2.3: валидация входа control ------------------------------------------
+
+
+def test_validate_action_ok_and_bounds() -> None:
+    from gameagent.control.input import validate_action
+
+    inside = Action(kind=ActionKind.TAP_POINT, point=(10, 20))
+    assert validate_action(inside, screen_size=(100, 100)) is None
+    outside = Action(kind=ActionKind.TAP_POINT, point=(100, 20))
+    assert validate_action(outside, screen_size=(100, 100)) is not None
+    # Без известного экрана границы не проверяются.
+    assert validate_action(outside) is None
+
+
+def test_validate_action_time_and_text() -> None:
+    from gameagent.control.input import validate_action
+
+    bad_wait = Action(kind=ActionKind.WAIT, duration_s=0.0)
+    assert validate_action(bad_wait) is not None
+    negative = Action(kind=ActionKind.WAIT, duration_s=-2.0)
+    assert validate_action(negative) is not None
+    ok_wait = Action(kind=ActionKind.WAIT, duration_s=1.5)
+    assert validate_action(ok_wait) is None
+
+    empty = Action(kind=ActionKind.TYPE_TEXT, text="")
+    assert validate_action(empty) is not None
+    control_chars = Action(kind=ActionKind.TYPE_TEXT, text="hi\nthere")
+    assert validate_action(control_chars) is not None
+    printable = Action(kind=ActionKind.TYPE_TEXT, text="hello world")
+    assert validate_action(printable) is None
+
+
+def test_execute_action_does_not_send_invalid() -> None:
+    """Выход за границы: лог + bad_action, driver не вызывается."""
+    from gameagent.control.input import execute_action
+
+    calls: list[tuple[int, int]] = []
+
+    class _Driver:
+        def tap(self, x: int, y: int) -> None:
+            calls.append((x, y))
+
+        def swipe(self, *args: object) -> None:
+            raise AssertionError("не должно отправляться")
+
+        def type_text(self, text: str) -> None:
+            raise AssertionError("не должно отправляться")
+
+        def key(self, keycode: str) -> None:
+            raise AssertionError("не должно отправляться")
+
+    outcome = execute_action(
+        _Driver(),
+        Action(kind=ActionKind.TAP_POINT, point=(500, 500)),
+        wait=lambda _s: None,
+        screen_size=(100, 100),
+    )
+    assert outcome.startswith("bad_action:")
+    assert calls == []
+
+
+def test_execute_action_rejects_non_printable_text() -> None:
+    from gameagent.control.input import execute_action
+
+    class _Driver:
+        def tap(self, x: int, y: int) -> None:
+            pass
+
+        def swipe(self, *args: object) -> None:
+            pass
+
+        def type_text(self, text: str) -> None:
+            raise AssertionError("не должно отправляться")
+
+        def key(self, keycode: str) -> None:
+            pass
+
+    outcome = execute_action(
+        _Driver(),
+        Action(kind=ActionKind.TYPE_TEXT, text="a\tb"),
+        wait=lambda _s: None,
+    )
+    assert outcome.startswith("bad_action:")

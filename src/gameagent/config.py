@@ -110,6 +110,9 @@ class ControlConfig(BaseModel):
     post_tap_delay_s: float = Field(default=0.3, ge=0)
     command_timeout_s: float = Field(default=30.0, gt=0)
     swipe_duration_ms: int = Field(default=300, gt=0)
+    # Self-healing FSM (V2.3): подряд идущих «залипших» шагов до эскалации
+    # (планировщик M3 → рестарт игры через recovery). 0 — выключено.
+    max_stall_steps: int = Field(default=5, ge=0)
 
 
 class EmulatorConfig(BaseModel):

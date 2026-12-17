@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import cast
 
 from gameagent.control.interfaces import InputDriver, Recovery, RewardDetector
@@ -27,7 +27,7 @@ _KEYWORDS = {"menu": ("play",)}
 class FakeCapturer:
     def capture(self) -> Frame:
         png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
-        return Frame(png_bytes=png, width=10, height=10, timestamp=1.0)
+        return Frame(png_bytes=png, width=1080, height=1920, timestamp=1.0)
 
 
 class QueueOcr:
@@ -102,6 +102,8 @@ def _executor(
     detector: ElementDetector | None = None,
     recovery: Recovery | None = None,
     monotonic_step: float = 0.01,
+    max_stall_steps: int = 5,
+    stall_handler: Callable[[str, str], bool] | None = None,
 ) -> FsmOfferExecutor:
     clock = {"t": 0.0}
 
@@ -123,6 +125,8 @@ def _executor(
         store=store,
         game_id="testgame",
         offer_id="offer-1",
+        max_stall_steps=max_stall_steps,
+        stall_handler=stall_handler,
         sleep=lambda _s: None,
         monotonic=monotonic,
         now=lambda: 1000.0,
@@ -264,3 +268,66 @@ def test_fsm_rejects_bad_max_steps() -> None:
     result = executor.run("goal", max_steps=0, step_timeout_s=1.0)
     assert result.success is False
     assert result.reason == "max_steps < 1"
+
+
+# --- V2.3: self-healing FSM при серии застреваний ---------------------------
+
+
+def test_self_healing_calls_handler_on_stalls() -> None:
+    """Состояние замирает → хук (рестарт игры) вызывается, цикл продолжает."""
+    driver = FakeDriver()
+    healed: list[str] = []
+
+    def handler(state: str, escalation: str) -> bool:
+        healed.append(f"{state}:{escalation}")
+        return True
+
+    executor = _executor(
+        ocr=QueueOcr([_tokens("Play")]),  # состояние всегда menu
+        driver=cast(InputDriver, driver),
+        policy=MENU_POLICY,
+        store=FakeStore(),
+        max_stall_steps=2,
+        stall_handler=handler,
+    )
+    result = executor.run("goal", max_steps=4, step_timeout_s=60.0)
+    assert healed, "хук self-healing должен вызваться"
+    assert healed[0].startswith("menu:stall:2x")
+    assert result.reason == "max_steps"  # вылечились и доработали до лимита
+
+
+def test_self_healing_fails_without_any_recovery() -> None:
+    """Ни хука, ни recovery → честный self_healing_failed с логом причины."""
+    executor = _executor(
+        ocr=QueueOcr([_tokens("Play")]),
+        driver=cast(InputDriver, FakeDriver()),
+        policy=MENU_POLICY,
+        store=FakeStore(),
+        recovery=None,
+        max_stall_steps=2,
+        stall_handler=lambda _state, _escalation: False,
+    )
+    result = executor.run("goal", max_steps=6, step_timeout_s=60.0)
+    assert result.success is False
+    assert result.reason == "self_healing_failed"
+
+
+def test_self_healing_disabled_with_zero() -> None:
+    healed: list[str] = []
+
+    def handler(state: str, escalation: str) -> bool:
+        del escalation
+        healed.append(state)
+        return True
+
+    executor = _executor(
+        ocr=QueueOcr([_tokens("Play")]),
+        driver=cast(InputDriver, FakeDriver()),
+        policy=MENU_POLICY,
+        store=FakeStore(),
+        max_stall_steps=0,
+        stall_handler=handler,
+    )
+    result = executor.run("goal", max_steps=6, step_timeout_s=60.0)
+    assert healed == []
+    assert result.reason == "max_steps"

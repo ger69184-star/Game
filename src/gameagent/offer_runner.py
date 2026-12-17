@@ -129,8 +129,25 @@ def build_executor(
         swipe_duration_ms=cfg.control.swipe_duration_ms,
         reward_config=cfg.reward,
         transfer=_build_transfer(cfg),
+        max_stall_steps=cfg.control.max_stall_steps,
+        stall_handler=_build_stall_handler(cfg, adb),
         sleep=sleep_fn,
     )
+
+
+def _build_stall_handler(
+    cfg: AppConfig, adb: AdbClient | None
+) -> Callable[[str, str], bool] | None:
+    """V2.3: рестарт игры при застревании; без пакета/adb — None (→ recovery)."""
+    if adb is None or cfg.game is None or not cfg.game.package:
+        return None
+    restart = _restart_game(adb, cfg.game.package)
+
+    def handler(state_name: str, escalation: str) -> bool:
+        del state_name, escalation
+        return restart()
+
+    return handler
 
 
 def _build_transfer(cfg: AppConfig) -> TransferPolicy | None:
@@ -142,6 +159,32 @@ def _build_transfer(cfg: AppConfig) -> TransferPolicy | None:
     if mapping_path.is_file():
         mapping = StateMapping.load(mapping_path)
     return TransferPolicy(cfg.transfer, mapping)
+
+
+def _restart_game(adb: AdbClient, package: str) -> Callable[[], bool]:
+    """Хук self-healing (V2.3): перезапуск игры через monkey-интент."""
+    log = get_logger("runner")
+
+    def handler() -> bool:
+        try:
+            adb.shell(
+                [
+                    "monkey",
+                    "-p",
+                    package,
+                    "-c",
+                    "android.intent.category.LAUNCHER",
+                    "1",
+                ],
+                timeout_s=30.0,
+            )
+        except AdbError as exc:
+            log.warning("restart_game_failed", package=package, error=str(exc))
+            return False
+        log.info("restart_game", package=package)
+        return True
+
+    return handler
 
 
 def run_offer(

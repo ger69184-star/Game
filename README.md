@@ -8,10 +8,13 @@ Android-эмуляторе: запускает игру, «видит» экра
 из интернета (RAG), исполнение — на детерминированные скрипты и FSM.
 
 > Статус: **M0 — каркас** ✅, **M1 — восприятие**, **M2 — FSM-агент**,
-> **V2.1 — данные/BC/награды** ✅ и **V2.2 — transfer/RAG v2** ✅ (по коду:
-> траектории v2, Dataset+parquet, record_human, BC PyTorch→ONNX, награды,
-> куррикулум, приоритетный буфер; канонические состояния + универсальная
-> политика, retrieval по похожим траекториям, метрика «до/после»).
+> **V2.1 — данные/BC/награды** ✅, **V2.2 — transfer/RAG v2** ✅ и
+> **V2.3 — триаж/self-healing** ✅ (по коду): траектории v2, Dataset+parquet,
+> record_human, BC PyTorch→ONNX, награды, куррикулум, приоритетный буфер;
+> канонические состояния + универсальная политика, retrieval по похожим
+> траекториям, метрика «до/после»; валидация ввода, self-healing FSM,
+> `scripts/triage.py` + `scripts/repro/<id>.py`, hypothesis (CI 200),
+> шаблон бага, DoD-таблица `docs/metrics/v2_dod.md`.
 > Валидация на эмуляторе (классификатор ≥5 состояний, прогон оффера до
 > `completed`) — ждёт BlueStacks + установленной игры.
 
@@ -95,7 +98,9 @@ src/gameagent/
 scripts/
 ├── dev_check.sh         # линт+тесты (CI-проверки локально)
 ├── record_human.py      # V2.1: запись действий человека → logs/human/<date>.jsonl
-└── metrics_report.py    # V2.1: отчёт по траекториям (награды/успехи по build)
+├── metrics_report.py    # V2.1/V2.2: отчёт + --first-n (метрика «до/после»)
+├── triage.py            # V2.3: классификация инцидентов лога + репро-заготовки
+└── repro/<id>.py        # V2.3: репро инцидента (фикс без него не принимается)
 tests/                   # юнит-тесты без эмулятора; @pytest.mark.emu — интеграционные
 .github/workflows/ci.yml # ruff check, ruff format --check, mypy, pytest
 ```
@@ -167,7 +172,7 @@ uv run python -m scripts.metrics_report [--archive] [--first-n 10]
 | **M2** | FSM-агент: control (tap/swipe + джиттер), детектор награды, `run-offer`, JSONL-траектории, recovery | один оффер проходится до `completed` под наблюдением | 🛠 код+тесты готовы, нужен прогон на эмуляторе |
 | **V2.1** | Данные и BC: схема траекторий v2, Dataset+parquet, `record_human`, BC PyTorch→ONNX, награды, куррикулум, приоритетный буфер | pytest зелёный; baseline top-1/top-3 в `docs/metrics/bc_baseline.md` | ✅ **по коду** (реальные данные — на хосте) |
 | **V2.2** | Канонические состояния + маппинг (`data/registry/state_mapping/`), transfer-политика (REWARD/AD), RAG v2 (sqlite-vec), метрика `--first-n` | success rate первых N сессий до/после | ✅ **по коду** (замер — на реальных сессиях) |
-| **V2.3** | triage-скрипт, hypothesis-тесты, валидация входа control, self-healing FSM, шаблон бага | DoD V2-таблица «baseline → v2» по 6 метрикам | ⬜ не начат |
+| **V2.3** | `scripts/triage.py` + репро, hypothesis (CI 200 / nightly полный), валидация входа control, self-healing FSM (`max_stall_steps`), шаблон бага | DoD V2-таблица `docs/metrics/v2_dod.md` по 6 метрикам | ✅ **по коду**; заполнение таблицы — реальными прогонами |
 | **M3/RAG** | Планировщик: скрапер гайдов → векторная БД, RAG+LLM, вызов из FSM на неизвестном экране | LLM/RAG реально помогает на новом экране | ⬜ (входит в V2.2 RAG v2) |
 | **V3** | humanizer: прокси над control, логнормальные задержки, калибровка | KS-тест/энтропия/n-граммы сходятся с человеком | ⬜ не начат |
 | **V4** | transport: протокол Transport, LocalADB/NetworkADB/Shizuku | замер шага ПК-эмулятор vs телефон | ⬜ не начат |

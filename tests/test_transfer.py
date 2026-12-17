@@ -156,7 +156,7 @@ def test_action_for_state_needs_mapping() -> None:
 class _Capturer:
     def capture(self) -> Frame:
         png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
-        return Frame(png_bytes=png, width=10, height=10, timestamp=1.0)
+        return Frame(png_bytes=png, width=1080, height=1920, timestamp=1.0)
 
 
 class _QueueOcr:
